@@ -22,6 +22,10 @@
 
 #include <proto/exec.h>
 #include <proto/dos.h>
+#if defined(__AROS__)
+/* before pthread.h: <sched.h> defines SCHED_RR, which aros/kernel.h names */
+#include <proto/kernel.h>
+#endif
 #include <exec/semaphores.h>
 #include <exec/lists.h>
 
@@ -227,6 +231,31 @@ static void StarterFunc(void)
         Signal(waiter, SIGF_PARENT);
 }
 
+/*
+ * AROS has no load balancing: a task runs on the CPUs in its affinity mask
+ * and inherits its parent's, which is CPU 0 for anything started from the
+ * Shell or Workbench, and a wider mask still ends up on whichever CPU wakes
+ * it. Threads are dealt round-robin to the other CPUs, so they run beside
+ * the main task and each other. NULL (inherit) on a single CPU.
+ */
+#if defined(__AROS__)
+static void *ThreadAffinity(void)
+{
+    static unsigned int next;
+    struct Library *KernelBase = OpenResource("kernel.resource");
+    unsigned int count;
+    void *mask;
+
+    if (!KernelBase || (count = KrnGetCPUCount()) < 2)
+        return NULL;
+    if (!(mask = KrnAllocCPUMask()))
+        return NULL;
+    // thread_sem is held, so next needs no further locking
+    KrnGetCPUMask(1 + next++ % (count - 1), mask);
+    return mask;
+}
+#endif
+
 /****************************************************************************
     NAME */
         int pthread_create(
@@ -361,6 +390,12 @@ static void StarterFunc(void)
     oldlen = strlen(name);
     memset(name + oldlen, ' ', sizeof(name) - oldlen - 1);
     name[sizeof(name) - 1] = '\0';
+
+#if defined(__AROS__)
+    /* without an affinity of its own, a thread gets the next CPU in turn */
+    if (!affinity)
+        affinity = ThreadAffinity();
+#endif
 
     // start the child thread
     inf->task = (struct Task *)CreateNewProcTags(NP_Entry, (IPTR)StarterFunc,
