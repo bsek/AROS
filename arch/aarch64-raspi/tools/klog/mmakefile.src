@@ -1,0 +1,9 @@
+include $(SRCDIR)/config/aros.cfg
+
+#MM raspi-klog : includes linklibs
+
+%build_prog mmake=raspi-klog \
+    progname=KLog targetdir=$(AROS_C) \
+    files=klog
+
+%common
