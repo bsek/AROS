@@ -136,6 +136,9 @@ AROS_LH1(intptr_t, KrnGetSystemAttr,
     case KATTR_FrameBufferPitch:
         return (intptr_t)krn_fb_pitch();
 
+    case KATTR_DebugLog:
+        return (intptr_t)krnGetDebugLog();
+
     default:
         return -1;
     }

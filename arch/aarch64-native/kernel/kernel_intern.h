@@ -52,6 +52,7 @@ struct TagItem *krnFindTagItem(Tag tagValue, const struct TagItem *tagList);
 struct TagItem *krnNextTagItem(const struct TagItem **tagListPtr);
 
 struct KernelBase *getKernelBase();
+struct KrnDebugLog *krnGetDebugLog(void);
 
 #ifdef bug
 #undef bug
