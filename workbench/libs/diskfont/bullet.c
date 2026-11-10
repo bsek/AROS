@@ -400,10 +400,10 @@ static VOID OTAG_FreeGlyphMaps(struct GlyphEngine *ge,
 
 static BOOL OTAG_GetGlyphMaps(struct GlyphEngine *ge,
                               struct GlyphMap **gm,
-                              UWORD fontheight,
                               WORD *lochar,
                               WORD *hichar,
                               WORD *baseline,
+                              WORD *descent,
                               LONG *gfxwidth,
                               struct Library *BulletBase,
                               struct DiskfontBase *DiskfontBase)
@@ -413,6 +413,7 @@ static BOOL OTAG_GetGlyphMaps(struct GlyphEngine *ge,
     *lochar   = -1;
     *hichar   = 0;
     *baseline = 0;
+    *descent  = 0;
     *gfxwidth = 0;
 
     for(i = 0; i < 257; i++)
@@ -444,14 +445,45 @@ static BOOL OTAG_GetGlyphMaps(struct GlyphEngine *ge,
                 *baseline = gm[i]->glm_Y0/* - (WORD)gm[i]->glm_BlackTop*/;
             }
 
+            if ((WORD)gm[i]->glm_BlackHeight - gm[i]->glm_Y0 > *descent)
+            {
+                *descent = (WORD)gm[i]->glm_BlackHeight - gm[i]->glm_Y0;
+            }
+
             *gfxwidth += gm[i]->glm_BlackWidth;
         }
     }
 
-    if (*baseline >= fontheight) *baseline = fontheight;
     if (*lochar > 32) *lochar = 32;
 
     return (*lochar == -1) ? FALSE : TRUE;
+}
+
+/****************************************************************************************/
+
+/* Renders the glyphs again at pointsize (16.16) */
+static BOOL OTAG_GetGlyphMapsAt(struct GlyphEngine *ge,
+                                struct GlyphMap **gm,
+                                ULONG pointsize,
+                                WORD *lochar,
+                                WORD *hichar,
+                                WORD *baseline,
+                                WORD *descent,
+                                LONG *gfxwidth,
+                                struct Library *BulletBase,
+                                struct DiskfontBase *DiskfontBase)
+{
+    struct TagItem sizetags[] =
+    {
+        {OT_PointHeight, pointsize},
+        {TAG_DONE                 }
+    };
+
+    OTAG_FreeGlyphMaps(ge, gm, BulletBase, DiskfontBase);
+    SetInfoA(ge, sizetags);
+
+    return OTAG_GetGlyphMaps(ge, gm, lochar, hichar, baseline, descent,
+                             gfxwidth, BulletBase, DiskfontBase);
 }
 
 /****************************************************************************************/
@@ -895,6 +927,11 @@ static VOID OTAG_MakeAAData(struct GlyphMap **gm, struct ColorTextFont *tf,
 
 /****************************************************************************************/
 
+/* Point size search when fitting glyphs to tf_YSize */
+#define FIT_PASSES  6
+#define FIT_STEP    0x4000      /* 1/4 point */
+#define FIT_MIN     0x10000     /* 1 point */
+
 struct TextFont *OTAG_ReadOutlineFont(struct TTextAttr *attr, struct TTextAttr *reqattr,
                                       struct OTagList *otag, struct DiskfontBase *DiskfontBase)
 {
@@ -905,7 +942,9 @@ struct TextFont *OTAG_ReadOutlineFont(struct TTextAttr *attr, struct TTextAttr *
     STRPTR                  enginename, enginenamebuf;
 
     LONG                    gfxwidth, spacewidth, xdpi, ydpi;
-    WORD                    lochar, hichar, baseline;
+    WORD                    lochar, hichar, baseline, descent, span, pass;
+    ULONG                   pointsize, next, fit, overflow;
+    BOOL                    ok;
     UBYTE                   fontstyle, supportedstyle;
 
     enginename = (STRPTR)GetTagData(OT_Engine, (IPTR) NULL, otag->tags);
@@ -979,22 +1018,72 @@ struct TextFont *OTAG_ReadOutlineFont(struct TTextAttr *attr, struct TTextAttr *
         return NULL;
     }
 
-    if (!OTAG_GetGlyphMaps(ge,
-                           gm,
-                           reqattr->tta_YSize,
-                           &lochar,
-                           &hichar,
-                           &baseline,
-                           &gfxwidth,
-                           BulletBase,
-                           DiskfontBase))
+    /* Glyphs are clipped to tf_YSize: search the largest point size (16.16)
+       at which the tallest and the deepest glyph fit together */
+    pointsize = next = (ULONG)reqattr->tta_YSize << 16;
+    fit = overflow = 0;
+    ok = FALSE;
+
+    for (pass = 0; pass < FIT_PASSES; pass++)
+    {
+        pointsize = next;
+        ok = OTAG_GetGlyphMapsAt(ge, gm, pointsize, &lochar, &hichar, &baseline,
+                                 &descent, &gfxwidth, BulletBase, DiskfontBase);
+        /* Fixed-size faces only render their own size */
+        if (!ok)
+            break;
+
+        span = baseline + descent;
+        if (span <= reqattr->tta_YSize)
+        {
+            if (pointsize > fit) fit = pointsize;
+            if (overflow <= fit) overflow = 0;
+        }
+        else if (pointsize > fit && (!overflow || pointsize < overflow))
+        {
+            overflow = pointsize;
+        }
+
+        if (span <= 0 || (fit && overflow && overflow - fit <= FIT_STEP))
+            break;
+
+        if (fit && overflow)
+        {
+            next = fit + (overflow - fit) / 2;
+        }
+        else
+        {
+            /* Scale by the overflow or the spare rows */
+            next = (UQUAD)pointsize * reqattr->tta_YSize / span;
+            if (fit && next < fit + FIT_STEP) next = fit + FIT_STEP;
+            if (overflow && next + FIT_STEP > overflow) next = overflow - FIT_STEP;
+        }
+        if (next < FIT_MIN) next = FIT_MIN;
+        if (next == pointsize)
+            break;
+    }
+
+    /* Settle on the largest fit, else the requested size for fixed-size
+       faces, else the last try */
+    next = fit ? fit : (ok ? pointsize : (ULONG)reqattr->tta_YSize << 16);
+    if (next != pointsize)
+    {
+        pointsize = next;
+        ok = OTAG_GetGlyphMapsAt(ge, gm, pointsize, &lochar, &hichar, &baseline,
+                                 &descent, &gfxwidth, BulletBase, DiskfontBase);
+    }
+
+    if (!ok)
     {
         D(bug("Error getting GlyphMaps\n"));
+        OTAG_FreeGlyphMaps(ge, gm, BulletBase, DiskfontBase);
         FreeVec(gm);
         CloseEngine(ge);
         CloseLibrary(BulletBase);
         return NULL;
     }
+
+    if (baseline >= reqattr->tta_YSize) baseline = reqattr->tta_YSize;
 
     dfh = OTAG_AllocFontStruct(reqattr->tta_Name,
                                hichar - lochar + 2,
@@ -1019,8 +1108,7 @@ struct TextFont *OTAG_ReadOutlineFont(struct TTextAttr *attr, struct TTextAttr *
            2540            250
     */
 
-    /* FIXME: maybe should do 64 bit calculations (long long)? */
-    spacewidth = spacewidth * reqattr->tta_YSize / 250 * xdpi / 2540;
+    spacewidth = ((UQUAD)spacewidth * pointsize * xdpi / (250 * 2540)) >> 16;
 
     dfh->dfh_TF.ctf_TF.tf_Style    = fontstyle;
     dfh->dfh_TF.ctf_TF.tf_Flags    = OTAG_GetFontFlags(otag, DiskfontBase) & ~FPF_ROMFONT;

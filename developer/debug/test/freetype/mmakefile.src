@@ -3,6 +3,7 @@ include $(SRCDIR)/config/aros.cfg
 
 #MM- test : test-freetype
 #MM- test-freetype : \
+#MM      test-freetype-fontcompare \
 #MM      test-freetype-ftstring \
 #MM      test-freetype-ftstring-static \
 #MM      test-freetype-ftview \
@@ -42,6 +43,7 @@ include $(SRCDIR)/config/aros.cfg
 #MM test-freetype-ftstring-static : test-freetype-static-deps
 #MM test-freetype-ftview : test-freetype-deps
 #MM test-freetype-ftviewstatic : test-freetype-static-deps
+#MM test-freetype-fontcompare : includes linklibs workbench-libs-freetype-module-linklib
 
 FT2DEMOS        := ftdmo
 FT2VERSION      := 2.14.3
@@ -84,6 +86,10 @@ USER_CPPFLAGS		:= -DDEVICE_AROS
     libname=graph files="$(addprefix $(FT2SRCDIR)/graph/,$(FILES))"
 
 EXEDIR := $(AROS_TESTS)/freetype
+
+%build_prog mmake=test-freetype-fontcompare \
+    progname=FontRenderCompare targetdir=$(EXEDIR) \
+    files="fontrendercompare" uselibs="freetype2"
 
 # Unfortunately, this code is not yet gcc 4.6.1 paranoia clean
 NOWARN_FLAGS := $(NOWARN_SWITCH) $(NOWARN_STRINGOP_OVERFLOW) -Wno-error
