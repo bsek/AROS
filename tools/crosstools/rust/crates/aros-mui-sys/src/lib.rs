@@ -9,4 +9,23 @@ pub use macros::TagValue;
 mod dsl;
 pub use dsl::*;
 
+mod exec;
+pub use exec::Wait;
+
+mod custom;
+pub use custom::*;
+
 const _: () = assert!(core::mem::size_of::<TagItem>() == 16);
+
+// Layout hooks write into these; the offsets are what the target compiler
+// gives for the STACKED fields.
+const _: () = {
+    use core::mem::{offset_of, size_of};
+    assert!(size_of::<MUI_LayoutMsg>() == 64);
+    assert!(offset_of!(MUI_LayoutMsg, lm_MinMax) == 16);
+    assert!(offset_of!(MUI_LayoutMsg, lm_Layout) == 32);
+    assert!(offset_of!(__dummyAreaData__, mad) == 64);
+    assert!(offset_of!(MUI_AreaData, mad_MinMax) == 24);
+    assert!(offset_of!(opSet, ops_AttrList) == 8 && size_of::<opSet>() == 24);
+    assert!(offset_of!(opGet, opg_AttrID) == 8 && offset_of!(opGet, opg_Storage) == 16);
+};
