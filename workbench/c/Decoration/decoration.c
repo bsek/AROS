@@ -57,7 +57,7 @@
 #include "windowdecorclass.h"
 #include "menudecorclass.h"
 
-const TEXT version_string[] = "$VER: Decoration 2.0 (21.07.2026)";
+const TEXT version_string[] = "$VER: Decoration 2.1 (25.10.2026)";
 
 STRPTR __detached_name = "Decorator";
 
@@ -67,6 +67,7 @@ struct Library *DecorThemeBase = NULL;
 #define MAGIC_PRIVATE_SKIN              0x0001
 #define MAGIC_PRIVATE_TITLECLASS	    0x0F0E
 #define MAGIC_PRIVATE_TITLECHILD 	    0x0F0F
+#define DECORTHEME_MIN_VERSION          2
 
 struct DecorationDecorator
 {
@@ -81,6 +82,7 @@ struct SkinMessage {
     UWORD  class;
     STRPTR  path;
     STRPTR  id;
+    LONG    result;
 };
 
 void DeleteDecorator(struct NewDecorator *nd)
@@ -205,14 +207,16 @@ int main(void)
         return 0;
     }
 
-    DecorThemeBase = OpenLibrary("decortheme.library", 0);
-    if (!DecorThemeBase)
+    DecorThemeBase = OpenLibrary("decortheme.library", DECORTHEME_MIN_VERSION);
+    if (!DecorThemeBase || (DecorThemeBase->lib_Version == 2 && DecorThemeBase->lib_Revision < 1))
     {
-        D(bug("Decoration: Failed to open decortheme.library\n"));
+        PutStr("Decoration: Cannot open decortheme.library version 2.1 or newer\n");
+        if (DecorThemeBase)
+            CloseLibrary(DecorThemeBase);
         CloseLibrary(DecoratorBase);
         FreeArgs(args);
         FreeDosObject (DOS_RDARGS, (APTR) newargs);
-        return 0;
+        return RETURN_FAIL;
     }
 
     if ((port = CreateMsgPort()) == NULL)
@@ -232,6 +236,7 @@ int main(void)
         msg.class = 0;
         msg.path = (STRPTR) rd_Args[0];
         msg.id = (STRPTR) rd_Args[1];
+        msg.result = RETURN_FAIL;
         PutMsg(FindPort(__detached_name), (struct Message *) &msg);
         WaitPort(port);
         GetMsg(port);
@@ -240,7 +245,11 @@ int main(void)
         FreeArgs(args);
         CloseLibrary(DecorThemeBase);
         CloseLibrary(DecoratorBase);
-        return 0;
+        if (msg.result != RETURN_OK)
+            PutStr("Decoration: Failed to load the selected theme\n");
+        else
+            PutStr("Decoration: Theme registered; existing screens keep their current decoration\n");
+        return msg.result;
     }
     Permit();
 
@@ -315,6 +324,7 @@ int main(void)
                                             decor->nd_Pattern = msg->id;
                                             decor->nd_Port = port;
                                             ChangeDecoration(DECORATION_SET, decor);
+                                            msg->result = RETURN_OK;
                                         }
                                         break;
                                     case MAGIC_DECORATOR:
@@ -334,9 +344,13 @@ int main(void)
             FreeClass(decor->nd_ScreenClass);
         }
     }
+    else
+    {
+        PutStr("Decoration: Failed to load the selected theme\n");
+    }
     CloseLibrary(DecorThemeBase);
     CloseLibrary(DecoratorBase);
     FreeDosObject (DOS_RDARGS, (APTR) newargs);
     FreeArgs(args);
-    return 0;
+    return RETURN_FAIL;
 }
