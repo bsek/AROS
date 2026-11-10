@@ -1,0 +1,70 @@
+/* ===================== AROS Modern theme ============================== */
+CloseRight          = No
+BaseColors          = 0x00bed3e6 0x00cfd4da
+
+RightBorderGads     = 25
+BottomBorderGads    = 25
+
+ContainerTop        = 0    11
+ContainerVertTile   = 12  272
+ContainerBottom     = 284  12
+ContainerLeft       = 0    11
+ContainerHorTile    = 12  272
+ContainerRight      = 284  12
+
+KnobTop             = 0     4
+KnobTileTop         = 4    54
+KnobVertGripper     = 64   10
+KnobTileBottom      = 75   52
+KnobBottom          = 136   4
+KnobLeft            = 0     4
+KnobTileLeft        = 4    54
+KnobHorGripper      = 64   10
+KnobTileRight       = 75   52
+KnobRight           = 136   4
+
+UseGradients        = Yes
+ActivatedGradient   = 0xd6e4f1 0xa0bcd0 0
+DeactivatedGradient = 0xdce0e5 0xb5bec7 0
+NoInactiveSelected  = No
+
+SBarHeight          = 20
+LogoOffset          = 0
+TitleOffset         = 20
+ScreenTitleOffsetY  = 0
+ScreenTitlePaddingY = 7
+SBarChildPre        = 1010   19
+SBarChildFill       = 1030   24
+SBarChildPost       = 1055   19
+SBarGadPre          = 1542   42
+SBarGadFill         = 1585    8
+SBarGadPost         = 1594    5
+
+FillTitleBar        = Yes
+BarHeight           = 25
+ScaleTitleGadgets   = No
+WindowTitleOffsetY  = 0
+WindowTitlePaddingY = 12
+BarLayout           = Vertical
+BarRounded          = No
+BarMasking          = No
+FrameStyle          = 2
+ShadeValues         = 320 240 176
+
+BarPre              =   0     5
+BarPreGadget        =   0     5
+BarLGadgetFill      =   7     8
+BarJoinGB           =  15     2
+BarLFill            =  15     8
+BarJoinBT           =  15     2
+BarTitleFill        =  15     8
+BarJoinTB           =  76     8
+BarRFill            =  84     8
+BarJoinBG           = 210     8
+BarRGadgetFill      = 255     8
+BarPostGadget       = 295     8
+BarPost             = 295     5
+
+LeftBorder          = 5
+RightBorder         = 5
+BottomBorder        = 5
