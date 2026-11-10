@@ -433,6 +433,7 @@ CLASSINCLUDES := $(foreach f, $(CLASSES), $(SRCDIR)/$(CURDIR)/classes/$(f).h) \
 FILES         := $(FILES) $(CLASSFILES)
 
 #MM workbench-libs-muimaster : includes linklibs \
+#MM workbench-libs-decortheme-includes \
 #MM workbench-libs-coolimages external-bz2 \
 #MM workbench-libs-muimaster-catalogs
 

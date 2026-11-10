@@ -15,6 +15,9 @@
 #include <proto/graphics.h>
 #include <proto/utility.h>
 #include <proto/muimaster.h>
+#include <proto/dos.h>
+#include <dos/var.h>
+#include <proto/cybergraphics.h>
 
 //#define MYDEBUG 1
 #include "debug.h"
@@ -24,6 +27,7 @@
 #include "muimaster_intern.h"
 #include "prefs.h"
 #include "imspec.h"
+#include "datatypescache.h"
 
 /****** Slider.mui/MUIC_Slider ************
 *
@@ -215,6 +219,8 @@ enum slider_flags
     SLIDER_QUIET = (1 << 1),
     SLIDER_VALIDOFFSET = (1 << 2),
     SLIDER_VALIDSTRING = (1 << 3),
+    SLIDER_TRACE = (1 << 4),
+    SLIDER_TRACED = (1 << 5),
 };
 
 #define longget(obj,attr,var)             \
@@ -224,6 +230,66 @@ enum slider_flags
         get(obj,attr,&_iptr_var);   \
         *var = (LONG)_iptr_var;     \
     } while(0)
+
+/* Opt-in diagnostics of the actual laid-out widget, once per Show().
+ * Set ENV:SYS/SliderTrace to 1 before opening the application. */
+static void TraceSliderLayout(Object *obj, struct MUI_SliderData *data,
+    const struct ZuneFrameGfx *knob_frame)
+{
+    struct MUI_AreaData *area = muiAreaData(obj);
+    char knob_spec[10];
+    BPTR file;
+
+    if (!(data->flags & SLIDER_TRACE) || (data->flags & SLIDER_TRACED))
+        return;
+    data->flags |= SLIDER_TRACED;
+    file = Open("T:Slider-layout.log", MODE_READWRITE);
+    if (!file)
+        return;
+    Seek(file, 0, OFFSET_END);
+    FPrintf(file, "slider-layout-v1 %s\n", (data->flags & SLIDER_HORIZ) ? "horizontal" : "vertical");
+    FPrintf(file, "outer   x=%ld y=%ld w=%ld h=%ld\n", _left(obj), _top(obj), _width(obj), _height(obj));
+    FPrintf(file, "content x=%ld y=%ld w=%ld h=%ld\n", _mleft(obj), _mtop(obj), _mwidth(obj), _mheight(obj));
+    FPrintf(file, "knob    x=%ld y=%ld w=%ld h=%ld\n", data->knob_left, data->knob_top, data->knob_width, data->knob_height);
+    FPrintf(file, "reserved L=%ld R=%ld T=%ld B=%ld\n", _addleft(obj),
+        _subwidth(obj) - _addleft(obj), _addtop(obj), _subheight(obj) - _addtop(obj));
+    FPrintf(file, "spacing  L=%ld R=%ld T=%ld B=%ld\n", area->mad_InnerLeft,
+        area->mad_InnerRight, area->mad_InnerTop, area->mad_InnerBottom);
+    FPrintf(file, "knob gap L=%ld R=%ld T=%ld B=%ld\n",
+        data->knob_left - _mleft(obj), _mleft(obj) + _mwidth(obj) - data->knob_left - data->knob_width,
+        data->knob_top - _mtop(obj), _mtop(obj) + _mheight(obj) - data->knob_top - data->knob_height);
+    if (area->mad_Frame > 100)
+        FPrintf(file, "container frame %s\n", (CONST_STRPTR)area->mad_Frame);
+    else
+    {
+        char container_spec[10];
+        zune_frame_intern_to_spec(&muiGlobalInfo(obj)->mgi_Prefs->frames[area->mad_Frame], container_spec);
+        FPrintf(file, "container frame %s\n", container_spec);
+    }
+    zune_frame_intern_to_spec(&muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_Knob], knob_spec);
+    FPrintf(file, "knob frame %s; inset L=%ld R=%ld T=%ld B=%ld radius=%ld width=%ld\n",
+        knob_spec, knob_frame->ileft, knob_frame->iright, knob_frame->itop, knob_frame->ibottom,
+        knob_frame->border_radius, knob_frame->border_width);
+    FPrintf(file, "font height=%ld baseline=%ld\n", _font(obj)->tf_YSize, _font(obj)->tf_Baseline);
+    /* Sample the finished pixels on each side of the knob, outside to
+     * inside. This also catches a painted highlight resembling a gap. */
+    BOOL horizontal = (data->flags & SLIDER_HORIZ) != 0;
+    LONG cross = horizontal ? _height(obj) : _width(obj);
+    BOOL truecolor = GetBitMapAttr(_rp(obj)->BitMap, BMA_DEPTH) >= 15;
+    FPrintf(file, "pixels %s start/end, outer to inner:", truecolor ? "RGB" : "pen");
+    for (LONG i = 0; i < 8 && i < cross / 2; i++)
+    {
+        LONG x = horizontal ? data->knob_left + data->knob_width / 2 : _left(obj) + i;
+        LONG y = horizontal ? _top(obj) + i : data->knob_top + data->knob_height / 2;
+        LONG x2 = horizontal ? x : _left(obj) + _width(obj) - 1 - i;
+        LONG y2 = horizontal ? _top(obj) + _height(obj) - 1 - i : y;
+        ULONG first = truecolor ? ReadRGBPixel(_rp(obj), x, y) : ReadPixel(_rp(obj), x, y);
+        ULONG last = truecolor ? ReadRGBPixel(_rp(obj), x2, y2) : ReadPixel(_rp(obj), x2, y2);
+        FPrintf(file, " %08lx/%08lx", first, last);
+    }
+    FPrintf(file, "\n\n");
+    Close(file);
+}
 
 
 /*
@@ -238,6 +304,7 @@ static void CalcKnobDimensions(struct IClass *cl, Object *obj)
 {
     struct MUI_SliderData *data = INST_DATA(cl, obj);
     const struct ZuneFrameGfx *knob_frame;
+    struct ZuneFrameGfx knob_frame_storage;
     LONG min = 0;
     LONG max = 0;
     LONG val;
@@ -246,7 +313,7 @@ static void CalcKnobDimensions(struct IClass *cl, Object *obj)
 
     knob_frame =
         zune_zframe_get(obj,
-        &muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_Knob]);
+        &muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_Knob], &knob_frame_storage);
 
     InitRastPort(&rp);
     SetFont(&rp, _font(obj));
@@ -435,9 +502,14 @@ IPTR Slider__MUIM_Setup(struct IClass *cl, Object *obj,
     struct MUIP_Setup *msg)
 {
     struct MUI_SliderData *data = INST_DATA(cl, obj);
+    char trace[2];
 
     if (!DoSuperMethodA(cl, obj, (Msg) msg))
         return FALSE;
+
+    data->flags &= ~(SLIDER_TRACE | SLIDER_TRACED);
+    if (GetVar("SYS/SliderTrace", trace, sizeof(trace), GVF_GLOBAL_ONLY) > 0 && trace[0] == '1')
+        data->flags |= SLIDER_TRACE;
 
     data->knob_bg = zune_imspec_setup(MUII_SliderKnob, muiRenderInfo(obj));
 
@@ -526,6 +598,8 @@ IPTR Slider__MUIM_Show(struct IClass *cl, Object *obj,
 {
     struct MUI_SliderData *data = INST_DATA(cl, obj);
 
+    data->flags &= ~SLIDER_TRACED;
+
     DoSuperMethodA(cl, obj, (Msg) msg);
     if (data->knob_bg)
         zune_imspec_show(data->knob_bg, obj);
@@ -571,7 +645,10 @@ IPTR Slider__MUIM_Draw(struct IClass *cl, Object *obj,
 {
     struct MUI_SliderData *data = INST_DATA(cl, obj);
     const struct ZuneFrameGfx *knob_frame;
+    struct ZuneFrameGfx knob_frame_storage;
     UWORD knob_frame_state;
+    struct dt_frame_image frame_image_storage;
+    struct dt_frame_image *frame_image;
     LONG val = 0;
 
     D(bug("[slider] %s: obj @ 0x%p\n", __func__, obj);)
@@ -618,8 +695,9 @@ IPTR Slider__MUIM_Draw(struct IClass *cl, Object *obj,
         knob_frame_state ^= 1;
     knob_frame = zune_zframe_get_with_state(obj,
         &muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_Knob],
-        knob_frame_state);
-    knob_frame->draw(knob_frame->customframe, muiRenderInfo(obj),
+        knob_frame_state, &knob_frame_storage);
+    frame_image = zune_frame_prepare_for_drawing(knob_frame, NULL, &frame_image_storage);
+    knob_frame->draw(frame_image, muiRenderInfo(obj),
         data->knob_left, data->knob_top, data->knob_width,
         data->knob_height, data->knob_left, data->knob_top,
         data->knob_width, data->knob_height);
@@ -650,6 +728,7 @@ IPTR Slider__MUIM_Draw(struct IClass *cl, Object *obj,
         Text(_rp(obj), data->text_buffer, data->text_length);
     }
 
+    TraceSliderLayout(obj, data, knob_frame);
     return TRUE;
 }
 

@@ -1874,11 +1874,12 @@ static IPTR Area__MUIM_AskMinMax(struct IClass *cl, Object *obj,
 {
     struct MUI_AreaData *data = INST_DATA(cl, obj);
     const struct ZuneFrameGfx *zframe;
+    struct ZuneFrameGfx zframe_storage;
     const struct MUI_FrameSpec_intern *frame;
     struct MUI_FrameSpec_intern tempframe;
 
     frame = get_intframe(obj, data, &tempframe);
-    zframe = zune_zframe_get(obj, frame);
+    zframe = zune_zframe_get(obj, frame, &zframe_storage);
 
     area_update_msizes(obj, data, frame, zframe);
 
@@ -2308,6 +2309,7 @@ static IPTR Area__MUIM_Draw(struct IClass *cl, Object *obj,
 {
     struct MUI_AreaData *data = INST_DATA(cl, obj);
     const struct ZuneFrameGfx *zframe;
+    struct ZuneFrameGfx zframe_storage;
     struct TextFont *obj_font = NULL;
     ULONG flags = data->mad_Flags & MADF_DRAWFLAGS;
 
@@ -2345,7 +2347,7 @@ static IPTR Area__MUIM_Draw(struct IClass *cl, Object *obj,
                 (data->mad_Flags & MADF_SHOWSELSTATE))
             state ^= 1;
 
-        zframe = zune_zframe_get_with_state(obj, frame, state);
+        zframe = zune_zframe_get_with_state(obj, frame, state, &zframe_storage);
 
         /* update innersizes as there are frames which have different inner
          * spacings in selected state */
@@ -2479,6 +2481,7 @@ static IPTR Area__MUIM_DrawBackground(struct IClass *cl, Object *obj,
     }
 
     const struct ZuneFrameGfx *zframe;
+    struct ZuneFrameGfx zframe_storage;
     const struct MUI_FrameSpec_intern *frame;
     struct MUI_FrameSpec_intern tempframe;
 
@@ -2496,7 +2499,7 @@ static IPTR Area__MUIM_DrawBackground(struct IClass *cl, Object *obj,
             (data->mad_Flags & MADF_SHOWSELSTATE))
         xstate ^= 1;
 
-    zframe = zune_zframe_get_with_state(obj, frame, xstate);
+    zframe = zune_zframe_get_with_state(obj, frame, xstate, &zframe_storage);
 
     if (zframe->customframe == NULL) {
         /*      D(bug("Area_DrawBackground(%p): draw bg\n", obj)); */
@@ -2655,11 +2658,12 @@ static void set_title_sizes(Object *obj, struct MUI_AreaData *data)
 {
     if (data->mad_FrameTitle) {
         const struct ZuneFrameGfx *zframe;
+        struct ZuneFrameGfx zframe_storage;
         const struct MUI_FrameSpec_intern *frame;
         struct MUI_FrameSpec_intern tempframe;
 
         frame = get_intframe(obj, data, &tempframe);
-        zframe = zune_zframe_get(obj, frame);
+        zframe = zune_zframe_get(obj, frame, &zframe_storage);
 
         _font(obj) = zune_font_get(obj, MUIV_Font_Title);
 
@@ -2718,6 +2722,7 @@ static IPTR Area__MUIM_Setup(struct IClass *cl, Object *obj,
 {
     struct MUI_AreaData *data = INST_DATA(cl, obj);
     const struct ZuneFrameGfx *zframe;
+    struct ZuneFrameGfx zframe_storage;
     const struct MUI_FrameSpec_intern *frame;
     struct MUI_FrameSpec_intern tempframe;
 
@@ -2737,7 +2742,7 @@ static IPTR Area__MUIM_Setup(struct IClass *cl, Object *obj,
     set_title_sizes(obj, data);
 
     frame = get_intframe(obj, data, &tempframe);
-    zframe = zune_zframe_get(obj, frame);
+    zframe = zune_zframe_get(obj, frame, &zframe_storage);
 
     area_update_msizes(obj, data, frame, zframe);
 
@@ -3748,10 +3753,11 @@ static IPTR Area__MUIM_CreateDragImage(struct IClass *cl, Object *obj,
                                     sizeof(struct MUI_DragImage), MEMF_CLEAR);
     if (img) {
         const struct ZuneFrameGfx *zframe;
+        struct ZuneFrameGfx zframe_storage;
         LONG depth = GetBitMapAttr(_screen(obj)->RastPort.BitMap, BMA_DEPTH);
 
         zframe = zune_zframe_get(
-                     obj, &muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_Drag]);
+                     obj, &muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_Drag], &zframe_storage);
 
         img->width = _width(obj) + zframe->ileft + zframe->iright;
         img->height = _height(obj) + zframe->itop + zframe->ibottom;
@@ -3767,7 +3773,10 @@ static IPTR Area__MUIM_CreateDragImage(struct IClass *cl, Object *obj,
                      zframe->itop, _width(obj), _height(obj), 0xc0);
 
             muiRenderInfo(obj)->mri_RastPort = &temprp;
-            zframe->draw(zframe->customframe, muiRenderInfo(obj), 0, 0, img->width,
+            struct dt_frame_image frame_image_storage;
+            struct dt_frame_image *frame_image =
+                zune_frame_prepare_for_drawing(zframe, NULL, &frame_image_storage);
+            zframe->draw(frame_image, muiRenderInfo(obj), 0, 0, img->width,
                          img->height, 0, 0, img->width, img->height);
             muiRenderInfo(obj)->mri_RastPort = rp_save;
         }
@@ -3984,12 +3993,13 @@ static IPTR Area__MUIM_UpdateInnerSizes(struct IClass *cl, Object *obj,
 {
     struct MUI_AreaData *data = INST_DATA(cl, obj);
     const struct ZuneFrameGfx *zframe;
+    struct ZuneFrameGfx zframe_storage;
     const struct MUI_FrameSpec_intern *frame;
     struct MUI_FrameSpec_intern tempframe;
 
     if (_flags(obj) & MADF_SETUP) {
         frame = get_intframe(obj, data, &tempframe);
-        zframe = zune_zframe_get(obj, frame);
+        zframe = zune_zframe_get(obj, frame, &zframe_storage);
         area_update_msizes(obj, data, frame, zframe);
     }
     return 1;

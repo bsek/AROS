@@ -21,6 +21,7 @@
 #include "support.h"
 #include "prefs.h"
 #include "textengine.h"
+#include "datatypescache.h"
 
 /****** Cycle.mui/MUIC_Cycle ************
 *
@@ -655,6 +656,7 @@ static void RenderPopupItem(Object *obj, struct MUI_CycleData *data,
 static BOOL MakePopupWin(Object *obj, struct MUI_CycleData *data)
 {
     const struct ZuneFrameGfx *zframe;
+    struct ZuneFrameGfx zframe_storage;
     struct MinList *childlist = NULL;
     struct RastPort *rp, *saverp;
     Object *child, *cstate;
@@ -684,7 +686,7 @@ static BOOL MakePopupWin(Object *obj, struct MUI_CycleData *data)
 
     zframe =
         zune_zframe_get(obj,
-        &muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_PopUp]);
+        &muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_PopUp], &zframe_storage);
 
     data->popitemoffx =
         muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_PopUp].innerLeft +
@@ -762,7 +764,10 @@ static BOOL MakePopupWin(Object *obj, struct MUI_CycleData *data)
 
     saverp = _rp(obj);
     _rp(obj) = rp;
-    zframe->draw(zframe->customframe, muiRenderInfo(obj), 0, 0, winw, winh,
+    struct dt_frame_image frame_image_storage;
+    struct dt_frame_image *frame_image =
+        zune_frame_prepare_for_drawing(zframe, NULL, &frame_image_storage);
+    zframe->draw(frame_image, muiRenderInfo(obj), 0, 0, winw, winh,
         0, 0, winw, winh);
 
     if (data->popbg)

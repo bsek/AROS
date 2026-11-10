@@ -235,13 +235,13 @@ static long MyStrLen(const char *ptr)
  * not ensure caller progress or allocate storage.
  */
 static UWORD FitParagraphLine(STRPTR text, ULONG length, WORD width,
-   ULONG offset, struct Window *window)
+   ULONG offset, struct RastPort *rp)
 {
     struct TextExtent temp_extent;
     ULONG char_count;
     UBYTE *p, *q = text + offset;
 
-    char_count = TextFit(window->RPort, text + offset,
+    char_count = TextFit(rp, text + offset,
         length - offset, &temp_extent, NULL, 1, width, 32767);
 
     /* Find the last space in the fitted substring */
@@ -269,6 +269,8 @@ static void SetText(Object *obj, struct Floattext_DATA *data)
 {
     WORD width;
     struct Window *window;
+    struct RastPort rp;
+    Object *area;
     UWORD i, count, pos, line_size = 0, space_count = 0, extra_space_count,
         space_width, space_multiple = 0, bonus_space_count = 0, line_len,
         bonus_space_mod = 1, space_no_in = 0, space_no_out, stripped_pos,
@@ -286,16 +288,22 @@ static void SetText(Object *obj, struct Floattext_DATA *data)
     DoMethod(obj, MUIM_List_Clear);
 
     window = (struct Window *)XGET(obj, MUIA_Window);
-    width = XGET(obj, MUIA_Width) - XGET(obj, MUIA_InnerLeft)
-        - XGET(obj, MUIA_InnerRight) - 8;
+    /* Lines are drawn in the list area, which leaves out the scroller */
+    area = (Object *)XGET(obj, MUIA_List_ListArea);
+    width = area != NULL ? _mwidth(area) : _mwidth(obj);
 
     /* Only do layout if we have some text and a window in which to put it */
 
     if (data->text && window != NULL)
     {
+        /* Measure with the list's font, not the window's */
+
+        InitRastPort(&rp);
+        SetFont(&rp, _font(obj));
+
         /* Get width of a space character */
 
-        space_width = TextLength(window->RPort, " ", 1);
+        space_width = TextLength(&rp, " ", 1);
 
         /* Lay out each paragraph */
 
@@ -358,7 +366,7 @@ static void SetText(Object *obj, struct Floattext_DATA *data)
                 /* Divide this paragraph into lines */
 
                 while ((stripped_count = FitParagraphLine(stripped_text,
-                    stripped_len, width, stripped_pos, window)) != 0)
+                    stripped_len, width, stripped_pos, &rp)) != 0)
                 {
                     /* Count number of characters for this line in original
                      * text */
@@ -420,7 +428,7 @@ static void SetText(Object *obj, struct Floattext_DATA *data)
                         /* Find out how many extra spaces to insert for fully
                          * justified text */
 
-                        extra_space_count = (width - TextLength(window->RPort,
+                        extra_space_count = (width - TextLength(&rp,
                             stripped_text + stripped_pos, stripped_count))
                             / space_width;
 

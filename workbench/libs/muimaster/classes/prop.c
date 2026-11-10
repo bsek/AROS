@@ -15,6 +15,8 @@
 
 #ifdef __AROS__
 #include <intuition/windecorclass.h>
+#include <libraries/decortheme.h>
+#include <proto/decortheme.h>
 #endif
 #include <cybergraphx/cybergraphics.h>
 #include <graphics/rpattr.h>
@@ -63,7 +65,9 @@
 *       HandleEvent accepts IDCMPUPDATE only with matching GA_ID and a PGA_Top
 *       tag. It converts native Top to the logical range, suppresses unchanged
 *       repeat events, and sends First plus private release/trigger tags through
-*       the setter. It returns zero and does not call Area's event handler.
+*       the setter. Window activation changes redraw the enclosing scrollbar
+*       for themed rendering. It returns zero and does not call Area's event
+*       handler.
 *       The active scaling algorithm leaves values unchanged below 65536
 *       Entries. At larger totals it maps values to 0..65535 using integer
 *       arithmetic and maps them back with truncation. A First query can
@@ -76,11 +80,8 @@
 *       Native gadget updates temporarily disable ICA_TARGET and can render
 *       immediately; they are not deferred exclusively to Draw.
 *       Custom rendering borrows image data from the prepared background and
-*       owns temporary image/bitmap/RastPort resources. Setup resets their
-*       pointers without freeing retained allocations; Cleanup does not free
-*       them. Repeated setup cycles can therefore lose resources, and repeated
-*       low-depth custom Show can replace a RastPort pointer without freeing the
-*       previous one. Dispose releases resources still referenced.
+*       owns temporary image/bitmap/RastPort resources. Setup, Show, Hide,
+*       Cleanup and Dispose free any that are still held.
 *
 *   BUGS
 *       Getter success for First is reported even though the underlying PGA_Top
@@ -482,7 +483,7 @@ IPTR Prop__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
     if (data->first < 0)
         data->first = 0;
 
-    data->ehn.ehn_Events = IDCMP_IDCMPUPDATE;
+    data->ehn.ehn_Events = IDCMP_IDCMPUPDATE | IDCMP_ACTIVEWINDOW | IDCMP_INACTIVEWINDOW;
     data->ehn.ehn_Priority = 0;
     data->ehn.ehn_Flags = 0;
     data->ehn.ehn_Object = obj;
@@ -496,23 +497,8 @@ IPTR Prop__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
     return (IPTR) obj;
 }
 
-/*
- * Remove/dispose an owned nonborder gadget if still present, free
- * referenced image/bitmap/RastPort buffers and dispose Area. Requires valid
- * window if removing a gadget and prior handler Cleanup. Borrowed border
- * gadget is not disposed. Return superclass result; lost earlier allocation
- * pointers cannot be recovered.
- */
-IPTR Prop__OM_DISPOSE(struct IClass *cl, Object *obj, Msg msg)
+static void FreePropRenderBuffers(struct Prop_DATA *data)
 {
-    struct Prop_DATA *data = INST_DATA(cl, obj);
-
-    if (data->prop_object && !data->usewinborder)
-    {
-        RemoveGadget(_window(obj), (struct Gadget *)data->prop_object);
-        DisposeObject(data->prop_object);
-    }
-
     DisposeImageContainer(data->buffer);
     DisposeImageContainer(data->temp);
     if (data->mapbuffer != NULL)
@@ -527,6 +513,26 @@ IPTR Prop__OM_DISPOSE(struct IClass *cl, Object *obj, Msg msg)
     data->mapbuffer = NULL;
     data->maptemp = NULL;
     data->tmprp = NULL;
+
+}
+
+/*
+ * Remove/dispose an owned nonborder gadget if still present, free
+ * referenced image/bitmap/RastPort buffers and dispose Area. Requires valid
+ * window if removing a gadget and prior handler Cleanup. Borrowed border
+ * gadget is not disposed. Return superclass result.
+ */
+IPTR Prop__OM_DISPOSE(struct IClass *cl, Object *obj, Msg msg)
+{
+    struct Prop_DATA *data = INST_DATA(cl, obj);
+
+    if (data->prop_object && !data->usewinborder)
+    {
+        RemoveGadget(_window(obj), (struct Gadget *)data->prop_object);
+        DisposeObject(data->prop_object);
+    }
+
+    FreePropRenderBuffers(data);
 
     return DoSuperMethodA(cl, obj, msg);
 }
@@ -697,8 +703,8 @@ IPTR Prop__MUIM_AskMinMax(struct IClass *cl, Object *obj,
 /*
  * Set up Area, register IDCMPUPDATE handler and allocate nonborder gadget
  * ID; choose custom-background thickness when available. Return zero on
- * Area failure, otherwise one. Resets buffer pointers without freeing old
- * allocations; requires paired lifecycle and connected window/preferences.
+ * Area failure, otherwise one. Frees custom buffers left from an earlier
+ * cycle; requires paired lifecycle and connected window/preferences.
  * Handler/ID results are not validated.
  */
 IPTR Prop__MUIM_Setup(struct IClass *cl, Object *obj,
@@ -711,14 +717,11 @@ IPTR Prop__MUIM_Setup(struct IClass *cl, Object *obj,
 
     DoMethod(_win(obj), MUIM_Window_AddEventHandler, (IPTR) & data->ehn);
 
-    data->buffer = NULL;
-    data->temp = NULL;
-    data->mapbuffer = NULL;
-    data->maptemp = NULL;
-    data->tmprp = NULL;
+    FreePropRenderBuffers(data);
 
     if (!data->usewinborder)
     {
+        data->node = NULL;
         data->gadgetid = DoMethod(_win(obj), MUIM_Window_AllocGadgetID);
         if (data->horiz)
         {
@@ -779,7 +782,7 @@ IPTR Prop__MUIM_Setup(struct IClass *cl, Object *obj,
 /*
  * Release nonborder gadget ID or clear borrowed border pointer/ID, remove
  * event handler, then return Area Cleanup result. Requires prior Hide and
- * matching Setup. Does not free custom buffers or restore borrowed gadget
+ * matching Setup. Frees custom buffers; does not restore borrowed gadget
  * UserData.
  */
 IPTR Prop__MUIM_Cleanup(struct IClass *cl, Object *obj,
@@ -797,6 +800,8 @@ IPTR Prop__MUIM_Cleanup(struct IClass *cl, Object *obj,
     }
 
     DoMethod(_win(obj), MUIM_Window_RemEventHandler, (IPTR) & data->ehn);
+    FreePropRenderBuffers(data);
+    data->node = NULL;
     return DoSuperMethodA(cl, obj, (Msg) msg);
 }
 
@@ -972,6 +977,32 @@ AROS_UFH3
             BltBitMap(node->mapbuffer, 0, 0, node->maptemp, 0, 0,
                 node->propwidth, node->propheight, 0xc0, 0xff, NULL);
 
+        if (data->scrollbar_screen && maprp)
+        {
+            struct Library *DecorThemeBase = data->decorthemebase;
+            struct Rectangle track, knob;
+            ULONG flags = 0;
+
+            track.MinX = track.MinY = 0;
+            track.MaxX = node->propwidth - 1;
+            track.MaxY = node->propheight - 1;
+            knob = *msg->wdp_RenderRect;
+            knob.MinX -= msg->wdp_PropRect->MinX;
+            knob.MaxX -= msg->wdp_PropRect->MinX;
+            knob.MinY -= msg->wdp_PropRect->MinY;
+            knob.MaxY -= msg->wdp_PropRect->MinY;
+            if (pi->Flags & FREEHORIZ) flags |= DT_SCROLLBAR_HORIZONTAL;
+            if (window->Flags & (WFLG_WINDOWACTIVE | WFLG_TOOLBOX)) flags |= DT_SCROLLBAR_ACTIVE;
+            if (hit) flags |= DT_SCROLLBAR_PRESSED;
+            if (DTDrawScrollbar(data->scrollbar_screen, maprp, &track, &knob, flags))
+            {
+                BltBitMapRastPort(node->maptemp, 0, 0, winrp,
+                    msg->wdp_PropRect->MinX, msg->wdp_PropRect->MinY,
+                    node->propwidth, node->propheight, 0xc0);
+                goto draw_done;
+            }
+        }
+
 
         r = msg->wdp_PropRect;
         StartX = r->MinX;
@@ -1144,6 +1175,8 @@ AROS_UFH3
 
     }
 
+draw_done:
+    ;
     AROS_USERFUNC_EXIT
 }
 #endif
@@ -1153,8 +1186,7 @@ AROS_UFH3
  * visible through virtual ancestors, or borrow Right/Bottom border gadget
  * and set UserData. Return Area result regardless of gadget failure. Custom
  * rendering may allocate fallback buffers; failed pairs disable custom
- * hook. Repeated low-depth Show can lose old RastPort; requires valid
- * setup/window and skin geometry.
+ * hook. Requires valid setup/window and skin geometry.
  */
 IPTR Prop__MUIM_Show(struct IClass *cl, Object *obj, struct MUIP_Show *msg)
 {
@@ -1243,15 +1275,10 @@ IPTR Prop__MUIM_Show(struct IClass *cl, Object *obj, struct MUIP_Show *msg)
                                 else
                                     width =
                                         node->img_verticalcontainer->w >> 1;
-                                DisposeImageContainer(data->buffer);
-                                DisposeImageContainer(data->temp);
+                                FreePropRenderBuffers(data);
                                 data->propwidth = width;
                                 data->propheight = height;
-                                if (data->mapbuffer)
-                                    FreeBitMap(data->mapbuffer);
-                                if (data->maptemp)
-                                    FreeBitMap(data->maptemp);
-                                if (depth >= 15)
+                                if (depth >= 15 && !node->scrollbar_screen)
                                 {
                                     data->buffer =
                                         NewImageContainer(width, height);
@@ -1275,11 +1302,11 @@ IPTR Prop__MUIM_Show(struct IClass *cl, Object *obj, struct MUIP_Show *msg)
                                     data->buffer = NULL;
                                     data->tmprp = NULL;
                                     data->mapbuffer =
-                                        AllocBitMap(width, height, 1,
+                                        AllocBitMap(width, height, depth,
                                         BMF_MINPLANES,
                                         _window(obj)->RPort->BitMap);
                                     data->maptemp =
-                                        AllocBitMap(width, height, 1,
+                                        AllocBitMap(width, height, depth,
                                         BMF_MINPLANES,
                                         _window(obj)->RPort->BitMap);
                                     data->tmprp = CreateRastPort();
@@ -1321,7 +1348,8 @@ IPTR Prop__MUIM_Show(struct IClass *cl, Object *obj, struct MUIP_Show *msg)
                         GA_Width, width,
                         GA_Height, height, GA_ID, data->gadgetid,
 #ifdef __AROS__
-                        /* custom prop gadget implementation (not finished) */
+                        /* Keep propgclass input and notifications; the hook
+                         * supplies the theme's track and knob artwork. */
                         PGA_DisplayHook, dhook,
 #endif
                         PGA_Freedom, data->horiz ? FREEHORIZ : FREEVERT,
@@ -1426,11 +1454,15 @@ IPTR Prop__MUIM_Draw(struct IClass *cl, Object *obj,
                 _rp(data->obj), _mleft(data->obj), _mtop(data->obj),
                 data->buffer->w, data->buffer->h, RECTFMT_ARGB);
         if (data->mapbuffer)
-            BltBitMap(_window(data->obj)->RPort->BitMap,
-                _window(data->obj)->LeftEdge + _mleft(data->obj),
-                _window(data->obj)->TopEdge + _mtop(data->obj),
-                data->mapbuffer, 0, 0, data->propwidth, data->propheight,
-                0xc0, 0xff, NULL);
+        {
+            struct RastPort capture;
+            InitRastPort(&capture);
+            capture.BitMap = data->mapbuffer;
+            /* Copy through the window layer; raw screen coordinates fail
+             * when the window is moved, covered, or uses a backing bitmap. */
+            ClipBlit(_rp(data->obj), _mleft(data->obj), _mtop(data->obj),
+                &capture, 0, 0, data->propwidth, data->propheight, 0xc0);
+        }
     }
 
     if (data->prop_object)
@@ -1442,8 +1474,8 @@ IPTR Prop__MUIM_Draw(struct IClass *cl, Object *obj,
 /*
  * Remove and dispose only owned nonborder gadget, clearing its pointer,
  * then return Area Hide result. Requires live window and shown state.
- * Borrowed border gadget and custom buffers remain; Cleanup is still
- * required.
+ * Borrowed border gadget remains and custom buffers are freed; Cleanup is
+ * still required.
  */
 IPTR Prop__MUIM_Hide(struct IClass *cl, Object *obj,
     struct MUIP_Hide *msg)
@@ -1459,6 +1491,8 @@ IPTR Prop__MUIM_Hide(struct IClass *cl, Object *obj,
             data->prop_object = NULL;
         }
     }
+
+    FreePropRenderBuffers(data);
 
     return DoSuperMethodA(cl, obj, (Msg) msg);
 }
@@ -1477,6 +1511,18 @@ IPTR Prop__MUIM_HandleEvent(struct IClass *cl, Object *obj,
 
     if (msg->imsg)
     {
+#ifdef __AROS__
+        if ((msg->imsg->Class == IDCMP_ACTIVEWINDOW || msg->imsg->Class == IDCMP_INACTIVEWINDOW) &&
+            data->node && data->node->scrollbar_screen)
+        {
+            Object *parent = NULL;
+            get(obj, MUIA_Parent, &parent);
+            /* Refresh the enclosing scrollbar as well, so its arrow states
+             * follow the same active/inactive state as the knob and track. */
+            MUI_Redraw(parent ? parent : obj, MADF_DRAWOBJECT);
+            return 0;
+        }
+#endif
         if (msg->imsg->Class == IDCMP_IDCMPUPDATE)
         {
             struct TagItem *tag;

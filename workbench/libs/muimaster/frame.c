@@ -1323,42 +1323,20 @@ static const struct ZuneFrameGfx __builtinFrameGfx[] = {
 
 **************************************************************************/
 const struct ZuneFrameGfx *
-zune_zframe_get(Object *obj, const struct MUI_FrameSpec_intern *frameSpec)
+zune_zframe_get(Object *obj, const struct MUI_FrameSpec_intern *frameSpec,
+    struct ZuneFrameGfx *storage)
 {
-    struct dt_frame_image *fi = NULL;
-
-    if (frameSpec->type >= FST_CUSTOM1) {
-        struct MUI_RenderInfo *mri = muiRenderInfo(obj);
-        if (!(fi = mri->mri_FrameImage[frameSpec->type - FST_CUSTOM1]))
-            return &__builtinFrameGfx[2 * FST_RECT];
-    }
-
-    if (frameSpec->type >= FST_COUNT)
-        return &__builtinFrameGfx[2 * FST_RECT];
-
-    return &__builtinFrameGfx[2 * frameSpec->type + frameSpec->state];
-
-#if 0
-    frame->customframe = NULL;
-
-    if ((fi != NULL) && (frame != NULL)) {
-        frame->customframe = fi;
-        frame->ileft = fi->inner_left;
-        frame->itop = fi->inner_top;
-        frame->iright = fi->inner_right;
-        frame->ibottom = fi->inner_bottom;
-        frame->noalpha = fi->noalpha;
-
-    }
-
-    return frame;
-#endif
+    return zune_zframe_get_with_state(obj, frameSpec, frameSpec->state, storage);
 }
 
 const struct ZuneFrameGfx *zune_zframe_get_with_state(
-    Object *obj, const struct MUI_FrameSpec_intern *frameSpec, UWORD state)
+    Object *obj, const struct MUI_FrameSpec_intern *frameSpec, UWORD state,
+    struct ZuneFrameGfx *storage)
 {
     struct dt_frame_image *fi = NULL;
+
+    if (frameSpec->type >= FST_COUNT || state > 1)
+        return &__builtinFrameGfx[2 * FST_RECT];
 
     if (frameSpec->type >= FST_CUSTOM1) {
         struct MUI_RenderInfo *mri = muiRenderInfo(obj);
@@ -1366,8 +1344,16 @@ const struct ZuneFrameGfx *zune_zframe_get_with_state(
             return &__builtinFrameGfx[2 * FST_RECT];
     }
 
-    if (frameSpec->type >= FST_COUNT)
-        return &__builtinFrameGfx[2 * FST_RECT];
+    if (frameSpec->type == FST_ROUNDED) {
+        /* Keep layout insets and background clipping in step with the
+         * configurable border actually drawn. Radius zero is a square. */
+        *storage = __builtinFrameGfx[2 * FST_ROUNDED + state];
+        storage->border_width = frameSpec->border_width ? frameSpec->border_width : 1;
+        storage->border_radius = frameSpec->border_radius;
+        storage->ileft = storage->iright = storage->itop = storage->ibottom =
+            storage->border_width;
+        return storage;
+    }
 
     return &__builtinFrameGfx[2 * frameSpec->type + state];
 }
@@ -1435,7 +1421,7 @@ zune_frame_prepare_for_drawing(const struct ZuneFrameGfx *zframe,
      * the margins are already calculated at this point */
     if (framespec && framespec->type == FST_ROUNDED) {
         temp_storage->border_radius = framespec->border_radius;
-        temp_storage->frame_width = framespec->border_width;
+        temp_storage->frame_width = framespec->border_width ? framespec->border_width : 1;
     } else {
         /* Use static defaults from ZuneFrameGfx */
         temp_storage->border_radius = zframe->border_radius;

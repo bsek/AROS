@@ -20,6 +20,7 @@
 #include "muimaster_intern.h"
 #include "support.h"
 #include "frame.h"
+#include "datatypescache.h"
 #include "support_classes.h"
 #include "prefs.h"
 #include "imspec.h"
@@ -414,6 +415,7 @@ static void KillPopupWin(Object *obj, struct Numericbutton_DATA *data)
 static BOOL MakePopupWin(Object *obj, struct Numericbutton_DATA *data)
 {
     const struct ZuneFrameGfx *zframe;
+    struct ZuneFrameGfx zframe_storage;
     struct RastPort *rp, *saverp;
     LONG winx, winy, winw, winh;
     LONG framew, frameh;
@@ -422,7 +424,7 @@ static BOOL MakePopupWin(Object *obj, struct Numericbutton_DATA *data)
     zframe =
         zune_zframe_get_with_state(obj,
         &muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_Slider],
-        muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_Slider].state);
+        muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_Slider].state, &zframe_storage);
 
     data->pop_innerx = zframe->ileft;
     data->pop_innery = zframe->itop;
@@ -475,7 +477,10 @@ static BOOL MakePopupWin(Object *obj, struct Numericbutton_DATA *data)
 
     saverp = _rp(obj);
     _rp(obj) = rp;
-    zframe->draw(zframe->customframe, muiRenderInfo(obj), 0, 0, winw, winh,
+    struct dt_frame_image frame_image_storage;
+    struct dt_frame_image *frame_image =
+        zune_frame_prepare_for_drawing(zframe, NULL, &frame_image_storage);
+    zframe->draw(frame_image, muiRenderInfo(obj), 0, 0, winw, winh,
         0, 0, winw, winh);
 
     DrawKnob(obj, data, TRUE);

@@ -455,7 +455,8 @@ IPTR Image__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
                     if (data->img)
                     {
                         if (data->img->type == IST_SCALED_GRADIENT
-                                || data->img->type == IST_TILED_GRADIENT)
+                                || data->img->type == IST_TILED_GRADIENT
+                                || data->img->type == IST_BRUSH)
                             set(obj, MUIA_FillArea, FALSE);
                         else
                             set(obj, MUIA_FillArea, TRUE);
@@ -566,7 +567,8 @@ IPTR Image__MUIM_Setup(struct IClass *cl, Object *obj, struct MUIP_Setup *msg)
         if (data->img)
         {
             if (data->img->type == IST_SCALED_GRADIENT
-                    || data->img->type == IST_TILED_GRADIENT)
+                    || data->img->type == IST_TILED_GRADIENT
+                    || data->img->type == IST_BRUSH)
                 set(obj, MUIA_FillArea, FALSE);
             else
                 set(obj, MUIA_FillArea, TRUE);
@@ -754,6 +756,7 @@ void DrawAlphaStateImageToRP(struct RastPort *rp, struct NewImage *ni, ULONG sta
     UWORD       ix, iy;
     UBYTE   *d;
     ULONG   depth;
+    ULONG   column = 0;
 
 
     
@@ -768,24 +771,27 @@ void DrawAlphaStateImageToRP(struct RastPort *rp, struct NewImage *ni, ULONG sta
             case IDS_NORMAL:
                 break;
             case IDS_SELECTED:
-                d += (ix >> 2) * 4;
+                column = 1;
                 break;
             case IDS_INACTIVENORMAL:
-                d += (ix >> 2) * 8;
+                column = 2;
+                break;
+            case IDS_INACTIVESELECTED:
+                column = 3;
                 break;
         }
 
         if (depth >= 15)
         {
-            WritePixelArrayAlpha(d, 0 , 0, ix*4, rp, xp, yp, ix >> 2, iy, 0xffffffff);
+            WritePixelArrayAlpha(d, (ix >> 2) * column, 0, ix*4, rp, xp, yp, ix >> 2, iy, 0xffffffff);
         }
         else if (ni->bitmap != NULL)
         {
             if (ni->mask)
             {
-                BltMaskBitMapRastPort(ni->bitmap, 0, 0, rp, xp, yp, ix >> 2, iy, 0xe0, (PLANEPTR) ni->mask);
+                BltMaskBitMapRastPort(ni->bitmap, (ix >> 2) * column, 0, rp, xp, yp, ix >> 2, iy, 0xe0, (PLANEPTR) ni->mask);
             }
-            else BltBitMapRastPort(ni->bitmap, 0, 0, rp, xp, yp, ix >> 2, iy, 0xc0);
+            else BltBitMapRastPort(ni->bitmap, (ix >> 2) * column, 0, rp, xp, yp, ix >> 2, iy, 0xc0);
         }
     }
 }
@@ -800,6 +806,8 @@ void DrawAlphaStateImageToRP(struct RastPort *rp, struct NewImage *ni, ULONG sta
 IPTR Image__MUIM_Draw(struct IClass *cl, Object *obj,struct MUIP_Draw *msg)
 {
     struct MUI_ImageData *data = INST_DATA(cl, obj);
+    Object *parent = NULL;
+    ULONG parentbgflags = 0;
 
     D(bug("Image_Draw(%p): msg=0x%08lx state=%ld sss=%ld\n",
                 obj, ((struct MUIP_Draw *)msg)->flags, data->state,
@@ -813,18 +821,36 @@ IPTR Image__MUIM_Draw(struct IClass *cl, Object *obj,struct MUIP_Draw *msg)
             return 0;
     }
 
+    get(obj, MUIA_Parent, &parent);
+    if (parent)
+        parentbgflags = _flags(parent) & (MADF_SELECTED | MADF_SHOWSELSTATE);
+
     if (data->propimage)
     {
+        ULONG state = data->state;
+        if (!(_window(obj)->Flags & (WFLG_WINDOWACTIVE | WFLG_TOOLBOX)))
+            state = state == IDS_SELECTED ? IDS_INACTIVESELECTED : IDS_INACTIVENORMAL;
         //Object *p = NULL;
         //get(obj, MUIA_Parent, &p);
         //if (p) DoMethod(p, MUIM_DrawParentBackground, _left(obj), _top(obj), _width(obj), _height(obj), _left(obj), _top(obj), 0);
         //else
-        DoMethod(obj, MUIM_DrawParentBackground, _left(obj), _top(obj), _width(obj), _height(obj), _left(obj), _top(obj), 0);
+        DoMethod(obj, MUIM_DrawParentBackground, _left(obj), _top(obj), _width(obj), _height(obj), _left(obj), _top(obj), parentbgflags);
 
-        DrawAlphaStateImageToRP(_rp(obj), data->propimage, data->state, _left(obj), _top(obj));
+        DrawAlphaStateImageToRP(_rp(obj), data->propimage, state, _left(obj), _top(obj));
     }
     else if (data->img)
     {
+        /* External brushes can contain transparent pixels and Image.mui keeps
+         * MADF_FILLAREA disabled for them.  Restore the underlying background
+         * before drawing a new state, otherwise pixels from the previous state
+         * remain visible around the image. */
+        if (data->img->type == IST_BRUSH)
+        {
+            DoMethod(obj, MUIM_DrawParentBackground,
+                _mleft(obj), _mtop(obj), _mwidth(obj), _mheight(obj),
+                _mleft(obj), _mtop(obj), parentbgflags);
+        }
+
         zune_imspec_draw(data->img, muiRenderInfo(obj),
                 _mleft(obj),_mtop(obj),_mwidth(obj),_mheight(obj),
                 0, 0, data->state);
@@ -871,4 +897,3 @@ const struct __MUIBuiltinClass _MUI_Image_desc = {
     sizeof(struct MUI_ImageData),
     (void*)Image_Dispatcher
 };
-
