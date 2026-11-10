@@ -495,6 +495,36 @@ impl<const N: usize> __BindgenBitfieldUnit<[u8; N]> {
         }
     }
 }
+#[repr(C)]
+#[derive(Default)]
+pub struct __IncompleteArrayField<T>(::core::marker::PhantomData<T>, [T; 0]);
+impl<T> __IncompleteArrayField<T> {
+    #[inline]
+    pub const fn new() -> Self {
+        __IncompleteArrayField(::core::marker::PhantomData, [])
+    }
+    #[inline]
+    pub fn as_ptr(&self) -> *const T {
+        self as *const _ as *const T
+    }
+    #[inline]
+    pub fn as_mut_ptr(&mut self) -> *mut T {
+        self as *mut _ as *mut T
+    }
+    #[inline]
+    pub unsafe fn as_slice(&self, len: usize) -> &[T] {
+        ::core::slice::from_raw_parts(self.as_ptr(), len)
+    }
+    #[inline]
+    pub unsafe fn as_mut_slice(&mut self, len: usize) -> &mut [T] {
+        ::core::slice::from_raw_parts_mut(self.as_mut_ptr(), len)
+    }
+}
+impl<T> ::core::fmt::Debug for __IncompleteArrayField<T> {
+    fn fmt(&self, fmt: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+        fmt.write_str("__IncompleteArrayField")
+    }
+}
 pub const TAG_DONE: u32 = 0;
 pub const TAG_END: u32 = 0;
 pub const TAG_IGNORE: u32 = 1;
@@ -502,7 +532,30 @@ pub const TAG_MORE: u32 = 2;
 pub const TAG_SKIP: u32 = 3;
 pub const TAG_USER: u32 = 2147483648;
 pub const TAG_OS: u32 = 16;
+pub const OM_Dummy: u32 = 256;
+pub const OM_NEW: u32 = 257;
+pub const OM_DISPOSE: u32 = 258;
+pub const OM_SET: u32 = 259;
+pub const OM_GET: u32 = 260;
+pub const OM_ADDTAIL: u32 = 261;
+pub const OM_REMOVE: u32 = 262;
+pub const OM_NOTIFY: u32 = 263;
+pub const OM_UPDATE: u32 = 264;
+pub const OM_ADDMEMBER: u32 = 265;
+pub const OM_REMMEMBER: u32 = 266;
+pub const JAM1: u32 = 0;
+pub const JAM2: u32 = 1;
+pub const COMPLEMENT: u32 = 2;
+pub const INVERSVID: u32 = 4;
+pub const MUIB_MUI: u32 = 2147483648;
+pub const MUIB_RSVD: u32 = 2420113408;
+pub const MUIB_ZUNE: u32 = 2420244480;
+pub const MUIB_AROS: u32 = 2420572160;
+pub const MUIMASTER_NAME: &[u8; 18] = b"muimaster.library\0";
+pub const MUIMASTER_VMIN: u32 = 11;
+pub const MUIMASTER_VLATEST: u32 = 19;
 pub const MUIC_Notify: &[u8; 11] = b"Notify.mui\0";
+pub const MUIB_Notify: u32 = 2420251904;
 pub const MUIM_CallHook: u32 = 2151856491;
 pub const MUIM_Export: u32 = 2151812892;
 pub const MUIM_FindUData: u32 = 2151858582;
@@ -536,6 +589,7 @@ pub const MUIV_TriggerValue: u32 = 1233727793;
 pub const MUIV_NotTriggerValue: u32 = 1233727795;
 pub const MUIV_EveryTime: u32 = 1233727793;
 pub const MUIC_Family: &[u8; 11] = b"Family.mui\0";
+pub const MUIB_Family: u32 = 2420247552;
 pub const MUIM_Family_AddHead: u32 = 2151866880;
 pub const MUIM_Family_AddTail: u32 = 2151864146;
 pub const MUIM_Family_Insert: u32 = 2151828788;
@@ -551,6 +605,7 @@ pub const MUIV_Family_GetChild_Last: i32 = -1;
 pub const MUIV_Family_GetChild_Next: i32 = -2;
 pub const MUIV_Family_GetChild_Previous: i32 = -3;
 pub const MUIC_Application: &[u8; 16] = b"Application.mui\0";
+pub const MUIB_Application: u32 = 2420244736;
 pub const MUIM_Application_AboutMUI: u32 = 2151862813;
 pub const MUIM_Application_AddInputHandler: u32 = 2151870617;
 pub const MUIM_Application_CheckRefresh: u32 = 2151828840;
@@ -616,6 +671,7 @@ pub const MUIA_Application_Configdata: u32 = 2420244736;
 pub const MUIA_Application_Version_Number: u32 = 2420244737;
 pub const MUIA_Application_Version_Date: u32 = 2420244738;
 pub const MUIA_Application_Version_Extra: u32 = 2420244739;
+pub const MUIIHNF_TIMER: u32 = 1;
 pub const MUIV_Application_ReturnID_Quit: u32 = 4294967295;
 pub const MUIO_Menuitem_CopyStrings: u32 = 1073741824;
 pub const MUIO_Label_SingleFrame: u32 = 256;
@@ -625,6 +681,8 @@ pub const MUIO_Label_Centered: u32 = 2048;
 pub const MUIO_Label_FreeVert: u32 = 4096;
 pub const MUIO_MenustripNM_CommandKeyCheck: u32 = 1;
 pub const MUIO_CoolButton_CoolImageID: u32 = 1;
+pub const MUI_MAXMAX: u32 = 10000;
+pub const MUIPEN_MASK: u32 = 65535;
 pub const MUIV_Font_Inherit: u32 = 0;
 pub const MUIV_Font_Normal: i32 = -1;
 pub const MUIV_Font_List: i32 = -2;
@@ -635,7 +693,30 @@ pub const MUIV_Font_Big: i32 = -6;
 pub const MUIV_Font_Button: i32 = -7;
 pub const MUIV_Font_Knob: i32 = -8;
 pub const MUIV_Font_NegCount: i32 = -9;
+pub const MUIKEYF_PRESS: u32 = 1;
+pub const MUIKEYF_TOGGLE: u32 = 2;
+pub const MUIKEYF_UP: u32 = 4;
+pub const MUIKEYF_DOWN: u32 = 8;
+pub const MUIKEYF_PAGEUP: u32 = 16;
+pub const MUIKEYF_PAGEDOWN: u32 = 32;
+pub const MUIKEYF_TOP: u32 = 64;
+pub const MUIKEYF_BOTTOM: u32 = 128;
+pub const MUIKEYF_LEFT: u32 = 256;
+pub const MUIKEYF_RIGHT: u32 = 512;
+pub const MUIKEYF_WORDLEFT: u32 = 1024;
+pub const MUIKEYF_WORDRIGHT: u32 = 2048;
+pub const MUIKEYF_LINESTART: u32 = 4096;
+pub const MUIKEYF_LINEEND: u32 = 8192;
+pub const MUIKEYF_GADGET_NEXT: u32 = 16384;
+pub const MUIKEYF_GADGET_PREV: u32 = 32768;
+pub const MUIKEYF_GADGET_OFF: u32 = 65536;
+pub const MUIKEYF_WINDOW_CLOSE: u32 = 131072;
+pub const MUIKEYF_WINDOW_NEXT: u32 = 262144;
+pub const MUIKEYF_WINDOW_PREV: u32 = 524288;
+pub const MUIKEYF_HELP: u32 = 1048576;
+pub const MUIKEYF_POPUP: u32 = 2097152;
 pub const MUIC_Window: &[u8; 11] = b"Window.mui\0";
+pub const MUIB_Window: u32 = 2420258304;
 pub const MUIM_Window_ActionIconify: u32 = 2151820480;
 pub const MUIM_Window_AddEventHandler: u32 = 2151809975;
 pub const MUIM_Window_Cleanup: u32 = 2151852838;
@@ -716,7 +797,96 @@ pub const MUIV_Window_Button_MUI: u32 = 1;
 pub const MUIV_Window_Button_Snapshot: u32 = 2;
 pub const MUIV_Window_Button_Iconify: u32 = 4;
 pub const MUIV_Window_Button_Popup: u32 = 8;
+pub const MRI_RARRAY_SIZE: u32 = 20;
+pub const MUIMRI_RECTFILL: u32 = 1;
+pub const MUIMRI_TRUECOLOR: u32 = 2;
+pub const MUIMRI_THINFRAMES: u32 = 4;
+pub const MUIMRI_REFRESHMODE: u32 = 8;
+pub const MUI_EHF_ALWAYSKEYS: u32 = 1;
+pub const MUI_EHF_GUIMODE: u32 = 2;
+pub const MUI_EventHandlerRC_Eat: u32 = 1;
+pub const FS_NORMAL: u32 = 0;
+pub const FSF_UNDERLINED: u32 = 1;
+pub const FSF_BOLD: u32 = 2;
+pub const FSF_ITALIC: u32 = 4;
+pub const FSF_EXTENDED: u32 = 8;
+pub const FSF_COLORFONT: u32 = 64;
+pub const FSF_TAGGED: u32 = 128;
+pub const IECODE_UP_PREFIX: u32 = 128;
+pub const IECODE_KEY_CODE_FIRST: u32 = 0;
+pub const IECODE_KEY_CODE_LAST: u32 = 119;
+pub const IECODE_COMM_CODE_FIRST: u32 = 120;
+pub const IECODE_COMM_CODE_LAST: u32 = 127;
+pub const IECODE_CO_FIRST: u32 = 0;
+pub const IECODE_CO_LAST: u32 = 31;
+pub const IECODE_ASCII_FIRST: u32 = 32;
+pub const IECODE_ASCII_LAST: u32 = 126;
+pub const IECODE_ASCII_DEL: u32 = 127;
+pub const IECODE_C1_FIRST: u32 = 128;
+pub const IECODE_C1_LAST: u32 = 159;
+pub const IECODE_LATIN1_FIRST: u32 = 160;
+pub const IECODE_LATIN1_LAST: u32 = 255;
+pub const IECODE_LBUTTON: u32 = 104;
+pub const IECODE_RBUTTON: u32 = 105;
+pub const IECODE_MBUTTON: u32 = 106;
+pub const IECODE_NOBUTTON: u32 = 255;
+pub const IECODE_REQCLEAR: u32 = 0;
+pub const IECODE_REQSET: u32 = 1;
+pub const IECODE_NEWACTIVE: u32 = 1;
+pub const IECODE_NEWSIZE: u32 = 2;
+pub const IECODE_REFRESH: u32 = 3;
+pub const IEQUALIFIER_LSHIFT: u32 = 1;
+pub const IEQUALIFIER_RSHIFT: u32 = 2;
+pub const IEQUALIFIER_CAPSLOCK: u32 = 4;
+pub const IEQUALIFIER_CONTROL: u32 = 8;
+pub const IEQUALIFIER_LALT: u32 = 16;
+pub const IEQUALIFIER_RALT: u32 = 32;
+pub const IEQUALIFIER_LCOMMAND: u32 = 64;
+pub const IEQUALIFIER_RCOMMAND: u32 = 128;
+pub const IEQUALIFIER_NUMERICPAD: u32 = 256;
+pub const IEQUALIFIER_REPEAT: u32 = 512;
+pub const IEQUALIFIER_INTERRUPT: u32 = 1024;
+pub const IEQUALIFIER_MULTIBROADCAST: u32 = 2048;
+pub const IEQUALIFIER_MIDBUTTON: u32 = 4096;
+pub const IEQUALIFIER_RBUTTON: u32 = 8192;
+pub const IEQUALIFIER_LEFTBUTTON: u32 = 16384;
+pub const IEQUALIFIER_RELATIVEMOUSE: u32 = 32768;
+pub const IDCMP_SIZEVERIFY: u32 = 1;
+pub const IDCMP_NEWSIZE: u32 = 2;
+pub const IDCMP_REFRESHWINDOW: u32 = 4;
+pub const IDCMP_MOUSEBUTTONS: u32 = 8;
+pub const IDCMP_MOUSEMOVE: u32 = 16;
+pub const IDCMP_GADGETDOWN: u32 = 32;
+pub const IDCMP_GADGETUP: u32 = 64;
+pub const IDCMP_REQSET: u32 = 128;
+pub const IDCMP_MENUPICK: u32 = 256;
+pub const IDCMP_CLOSEWINDOW: u32 = 512;
+pub const IDCMP_RAWKEY: u32 = 1024;
+pub const IDCMP_REQVERIFY: u32 = 2048;
+pub const IDCMP_REQCLEAR: u32 = 4096;
+pub const IDCMP_MENUVERIFY: u32 = 8192;
+pub const IDCMP_NEWPREFS: u32 = 16384;
+pub const IDCMP_DISKINSERTED: u32 = 32768;
+pub const IDCMP_DISKREMOVED: u32 = 65536;
+pub const IDCMP_WBENCHMESSAGE: u32 = 131072;
+pub const IDCMP_ACTIVEWINDOW: u32 = 262144;
+pub const IDCMP_INACTIVEWINDOW: u32 = 524288;
+pub const IDCMP_DELTAMOVE: u32 = 1048576;
+pub const IDCMP_VANILLAKEY: u32 = 2097152;
+pub const IDCMP_INTUITICKS: u32 = 4194304;
+pub const IDCMP_IDCMPUPDATE: u32 = 8388608;
+pub const IDCMP_MENUHELP: u32 = 16777216;
+pub const IDCMP_CHANGEWINDOW: u32 = 33554432;
+pub const IDCMP_GADGETHELP: u32 = 67108864;
+pub const IDCMP_LONELYMESSAGE: u32 = 2147483648;
+pub const SELECTDOWN: u32 = 104;
+pub const SELECTUP: u32 = 232;
+pub const MENUDOWN: u32 = 105;
+pub const MENUUP: u32 = 233;
+pub const MIDDLEDOWN: u32 = 106;
+pub const MIDDLEUP: u32 = 234;
 pub const MUIC_Area: &[u8; 9] = b"Area.mui\0";
+pub const MUIB_Area: u32 = 2420244992;
 pub const MUIM_AskMinMax: u32 = 2151823476;
 pub const MUIM_Cleanup: u32 = 2151864709;
 pub const MUIM_ContextMenuBuild: u32 = 2151849262;
@@ -748,6 +918,7 @@ pub const MUIM_Layout: u32 = 2420244992;
 pub const MUIM_DrawParentBackground: u32 = 2420244993;
 pub const MUIM_CreateFrameClippingRegion: u32 = 2420244999;
 pub const MUIM_QueryFrameCharacteristics: u32 = 2420245000;
+pub const MUIF_DRAGIMAGE_SOURCEALPHA: u32 = 2;
 pub const MUIA_Background: u32 = 2151830619;
 pub const MUIA_BottomEdge: u32 = 2151867730;
 pub const MUIA_ContextMenu: u32 = 2151855876;
@@ -794,6 +965,9 @@ pub const MUIA_Width: u32 = 2151855516;
 pub const MUIA_Window: u32 = 2151814545;
 pub const MUIA_WindowObject: u32 = 2151835294;
 pub const MUIA_NestedDisabled: u32 = 2420244992;
+pub const MADF_DRAWOBJECT: u32 = 1;
+pub const MADF_DRAWUPDATE: u32 = 2;
+pub const MADF_DRAWALL: u32 = 2147483648;
 pub const MUIV_Frame_None: u32 = 0;
 pub const MUIV_Frame_Button: u32 = 1;
 pub const MUIV_Frame_ImageButton: u32 = 2;
@@ -813,6 +987,7 @@ pub const MUIV_Frame_Register: u32 = 21;
 pub const MUIV_Frame_Count: u32 = 24;
 pub const MUIV_CreateBubble_DontHidePointer: u32 = 1;
 pub const MUIC_Group: &[u8; 10] = b"Group.mui\0";
+pub const MUIB_Group: u32 = 2420248576;
 pub const MUIM_Group_AddHead: u32 = 2151866880;
 pub const MUIM_Group_AddTail: u32 = 2151864146;
 pub const MUIM_Group_ExitChange: u32 = 2151862732;
@@ -836,11 +1011,14 @@ pub const MUIA_Group_SameWidth: u32 = 2151855084;
 pub const MUIA_Group_Spacing: u32 = 2151843437;
 pub const MUIA_Group_VertSpacing: u32 = 2151866815;
 pub const MUIA_Group_Virtual: u32 = 2420248576;
+pub const MUILM_UNKNOWN: i32 = -1;
 pub const MUIC_Rectangle: &[u8; 14] = b"Rectangle.mui\0";
+pub const MUIB_Rectangle: u32 = 2420255488;
 pub const MUIA_Rectangle_BarTitle: u32 = 2151835273;
 pub const MUIA_Rectangle_HBar: u32 = 2151860547;
 pub const MUIA_Rectangle_VBar: u32 = 2151817732;
 pub const MUIC_Text: &[u8; 9] = b"Text.mui\0";
+pub const MUIB_Text: u32 = 2420258048;
 pub const MUIA_Text_Contents: u32 = 2151872732;
 pub const MUIA_Text_HiChar: u32 = 2151815423;
 pub const MUIA_Text_HiCharIdx: u32 = 2151814389;
@@ -858,6 +1036,7 @@ pub const MUIX_U: &[u8; 3] = b"\x1Bu\0";
 pub const MUIX_PT: &[u8; 3] = b"\x1B2\0";
 pub const MUIX_PH: &[u8; 3] = b"\x1B8\0";
 pub const MUIC_Numeric: &[u8; 12] = b"Numeric.mui\0";
+pub const MUIB_Numeric: u32 = 2420252160;
 pub const MUIM_Numeric_Decrease: u32 = 2151826343;
 pub const MUIM_Numeric_Increase: u32 = 2151837389;
 pub const MUIM_Numeric_ScaleToValue: u32 = 2151809836;
@@ -875,9 +1054,11 @@ pub const MUIA_Numeric_RevUpDown: u32 = 2151830237;
 pub const MUIA_Numeric_Value: u32 = 2151853626;
 pub const MUIM_Numeric_ValueToScaleExt: u32 = 2420252160;
 pub const MUIC_Slider: &[u8; 11] = b"Slider.mui\0";
+pub const MUIB_Slider: u32 = 2420257536;
 pub const MUIA_Slider_Horiz: u32 = 2151873233;
 pub const MUIA_Slider_Quiet: u32 = 2151811878;
 pub const MUIC_String: &[u8; 11] = b"String.mui\0";
+pub const MUIB_String: u32 = 2420257792;
 pub const MUIA_String_Accept: u32 = 2151867361;
 pub const MUIA_String_Acknowledge: u32 = 2151809644;
 pub const MUIA_String_AdvanceOnCR: u32 = 2151818974;
@@ -905,7 +1086,9 @@ pub const MUIV_String_Insert_StartOfString: u32 = 0;
 pub const MUIV_String_Insert_EndOfString: u32 = 4294967294;
 pub const MUIV_String_Insert_BufferPos: u32 = 4294967295;
 pub const MUIV_String_BufferPos_End: u32 = 4294967295;
+pub const MUIR_String_FileNameStart_Volume: u32 = 4294967295;
 pub const MUIC_Boopsi: &[u8; 11] = b"Boopsi.mui\0";
+pub const MUIB_Boopsi: u32 = 2420246016;
 pub const MUIA_Boopsi_Class: u32 = 2151836057;
 pub const MUIA_Boopsi_ClassID: u32 = 2151858083;
 pub const MUIA_Boopsi_MaxHeight: u32 = 2151839103;
@@ -919,6 +1102,7 @@ pub const MUIA_Boopsi_TagDrawInfo: u32 = 2151856871;
 pub const MUIA_Boopsi_TagScreen: u32 = 2151857265;
 pub const MUIA_Boopsi_TagWindow: u32 = 2151866653;
 pub const MUIC_Prop: &[u8; 9] = b"Prop.mui\0";
+pub const MUIB_Prop: u32 = 2420254976;
 pub const MUIM_Prop_Decrease: u32 = 2151812561;
 pub const MUIM_Prop_Increase: u32 = 2151860928;
 pub const MUIA_Prop_Entries: u32 = 2151873499;
@@ -930,18 +1114,23 @@ pub const MUIA_Prop_Visible: u32 = 2151874214;
 pub const MUIA_Prop_DeltaFactor: u32 = 2151840862;
 pub const MUIA_Prop_DoSmooth: u32 = 2151823054;
 pub const MUIC_Scrollbar: &[u8; 14] = b"Scrollbar.mui\0";
+pub const MUIB_Scrollbar: u32 = 2420256256;
 pub const MUIA_Scrollbar_Type: u32 = 2151873387;
 pub const MUIA_Scrollbar_IncDecSize: u32 = 2151836679;
 pub const MUIC_Register: &[u8; 13] = b"Register.mui\0";
+pub const MUIB_Register: u32 = 2420255744;
 pub const MUIA_Register_Frame: u32 = 2151822491;
 pub const MUIA_Register_Titles: u32 = 2151847916;
 pub const MUIA_Register_Columns: u32 = 2420255744;
 pub const MUIC_Menustrip: &[u8; 14] = b"Menustrip.mui\0";
+pub const MUIB_Menustrip: u32 = 2420251136;
 pub const MUIA_Menustrip_Enabled: u32 = 2151842139;
 pub const MUIC_Menu: &[u8; 9] = b"Menu.mui\0";
+pub const MUIB_Menu: u32 = 2420251392;
 pub const MUIA_Menu_Enabled: u32 = 2151869768;
 pub const MUIA_Menu_Title: u32 = 2151850211;
 pub const MUIC_Menuitem: &[u8; 13] = b"Menuitem.mui\0";
+pub const MUIB_Menuitem: u32 = 2420251648;
 pub const MUIA_Menuitem_Checked: u32 = 2151831082;
 pub const MUIA_Menuitem_Checkit: u32 = 2151832270;
 pub const MUIA_Menuitem_CommandString: u32 = 2151856588;
@@ -954,6 +1143,7 @@ pub const MUIA_Menuitem_Trigger: u32 = 2151837490;
 pub const MUIA_Menuitem_NewMenu: u32 = 2420251648;
 pub const MUIV_Menuitem_Shortcut_Check: i32 = -1;
 pub const MUIC_Dataspace: &[u8; 14] = b"Dataspace.mui\0";
+pub const MUIB_Dataspace: u32 = 2420247296;
 pub const MUIM_Dataspace_Add: u32 = 2151822182;
 pub const MUIM_Dataspace_Clear: u32 = 2151855817;
 pub const MUIM_Dataspace_Find: u32 = 2151842604;
@@ -963,12 +1153,14 @@ pub const MUIM_Dataspace_Remove: u32 = 2151865569;
 pub const MUIM_Dataspace_WriteIFF: u32 = 2151833230;
 pub const MUIA_Dataspace_Pool: u32 = 2151828729;
 pub const MUIC_Virtgroup: &[u8; 14] = b"Virtgroup.mui\0";
+pub const MUIB_Virtgroup: u32 = 2420258560;
 pub const MUIA_Virtgroup_Height: u32 = 2151821368;
 pub const MUIA_Virtgroup_Input: u32 = 2151841662;
 pub const MUIA_Virtgroup_Left: u32 = 2151846769;
 pub const MUIA_Virtgroup_Top: u32 = 2151830016;
 pub const MUIA_Virtgroup_Width: u32 = 2151840841;
 pub const MUIC_Scrollgroup: &[u8; 16] = b"Scrollgroup.mui\0";
+pub const MUIB_Scrollgroup: u32 = 2420256512;
 pub const MUIA_Scrollgroup_AutoBars: u32 = 2151871758;
 pub const MUIA_Scrollgroup_Contents: u32 = 2151813729;
 pub const MUIA_Scrollgroup_FreeHoriz: u32 = 2151846643;
@@ -979,18 +1171,21 @@ pub const MUIA_Scrollgroup_NoVertBar: u32 = 2151834819;
 pub const MUIA_Scrollgroup_UseWinBorder: u32 = 2151843009;
 pub const MUIA_Scrollgroup_VertBar: u32 = 2151861696;
 pub const MUIC_Scrollbutton: &[u8; 17] = b"Scrollbutton.mui\0";
+pub const MUIB_Scrollbutton: u32 = 2420261120;
 pub const MUIA_Scrollbutton_NewPosition: u32 = 2420261120;
 pub const MUIA_Scrollbutton_Horiz: u32 = 2420261121;
 pub const MUIA_Scrollbutton_Vert: u32 = 2420261122;
 pub const MUIA_Scrollbutton_HorizProp: u32 = 2420261123;
 pub const MUIA_Scrollbutton_VertProp: u32 = 2420261124;
 pub const MUIC_Semaphore: &[u8; 14] = b"Semaphore.mui\0";
+pub const MUIB_Semaphore: u32 = 2420256768;
 pub const MUIM_Semaphore_Attempt: u32 = 2151836898;
 pub const MUIM_Semaphore_AttemptShared: u32 = 2151818577;
 pub const MUIM_Semaphore_Obtain: u32 = 2151839472;
 pub const MUIM_Semaphore_ObtainShared: u32 = 2151868930;
 pub const MUIM_Semaphore_Release: u32 = 2151817005;
 pub const MUIC_Bitmap: &[u8; 11] = b"Bitmap.mui\0";
+pub const MUIB_Bitmap: u32 = 2420245504;
 pub const MUIA_Bitmap_Alpha: u32 = 2151825009;
 pub const MUIA_Bitmap_Bitmap: u32 = 2151840189;
 pub const MUIA_Bitmap_Height: u32 = 2151814496;
@@ -1002,16 +1197,19 @@ pub const MUIA_Bitmap_Transparent: u32 = 2151819269;
 pub const MUIA_Bitmap_UseFriend: u32 = 2151823832;
 pub const MUIA_Bitmap_Width: u32 = 2151869242;
 pub const MUIC_Bodychunk: &[u8; 14] = b"Bodychunk.mui\0";
+pub const MUIB_Bodychunk: u32 = 2420245760;
 pub const MUIA_Bodychunk_Body: u32 = 2151860839;
 pub const MUIA_Bodychunk_Compression: u32 = 2151865951;
 pub const MUIA_Bodychunk_Depth: u32 = 2151859090;
 pub const MUIA_Bodychunk_Masking: u32 = 2151824142;
 pub const MUIC_ChunkyImage: &[u8; 16] = b"ChunkyImage.mui\0";
+pub const MUIB_ChunkyImage: u32 = 2420260864;
 pub const MUIA_ChunkyImage_Pixels: u32 = 2420260864;
 pub const MUIA_ChunkyImage_Palette: u32 = 2420260865;
 pub const MUIA_ChunkyImage_NumColors: u32 = 2420260866;
 pub const MUIA_ChunkyImage_Modulo: u32 = 2420260867;
 pub const MUIC_Listview: &[u8; 13] = b"Listview.mui\0";
+pub const MUIB_Listview: u32 = 2420250880;
 pub const MUIA_Listview_ClickColumn: u32 = 2151862707;
 pub const MUIA_Listview_DefClickColumn: u32 = 2151854742;
 pub const MUIA_Listview_DoubleClick: u32 = 2151826997;
@@ -1022,6 +1220,7 @@ pub const MUIA_Listview_MultiSelect: u32 = 2151841288;
 pub const MUIA_Listview_ScrollerPos: u32 = 2151854516;
 pub const MUIA_Listview_SelectChange: u32 = 2151815055;
 pub const MUIC_List: &[u8; 9] = b"List.mui\0";
+pub const MUIB_List: u32 = 2420249600;
 pub const MUIM_List_Clear: u32 = 2151853449;
 pub const MUIM_List_Compare: u32 = 2151816040;
 pub const MUIM_List_Construct: u32 = 2151863906;
@@ -1065,6 +1264,10 @@ pub const MUIA_List_ShowDropMarks: u32 = 2151859955;
 pub const MUIA_List_SourceArray: u32 = 2151858336;
 pub const MUIA_List_Title: u32 = 2151824998;
 pub const MUIA_List_Visible: u32 = 2151815455;
+pub const MUI_LPR_ABOVE: u32 = 1;
+pub const MUI_LPR_BELOW: u32 = 2;
+pub const MUI_LPR_LEFT: u32 = 4;
+pub const MUI_LPR_RIGHT: u32 = 8;
 pub const MUIV_List_ConstructHook_String: i32 = -1;
 pub const MUIV_List_CopyHook_String: i32 = -1;
 pub const MUIV_List_CursorType_None: u32 = 0;
@@ -1075,13 +1278,16 @@ pub const MUIV_List_NextSelected_Start: i32 = -1;
 pub const MUIV_List_NextSelected_End: i32 = -1;
 pub const MUIV_NList_SelectChange_Flag_Multi: u32 = 1;
 pub const MUIC_Scrmodelist: &[u8; 16] = b"Scrmodelist.mui\0";
+pub const MUIB_Scrmodelist: u32 = 2420250368;
 pub const MUIC_Floattext: &[u8; 14] = b"Floattext.mui\0";
+pub const MUIB_Floattext: u32 = 2420249856;
 pub const MUIM_Floattext_Append: u32 = 2151850529;
 pub const MUIA_Floattext_Justify: u32 = 2151865347;
 pub const MUIA_Floattext_SkipChars: u32 = 2151832701;
 pub const MUIA_Floattext_TabSize: u32 = 2151841047;
 pub const MUIA_Floattext_Text: u32 = 2151862634;
 pub const MUIC_Popstring: &[u8; 14] = b"Popstring.mui\0";
+pub const MUIB_Popstring: u32 = 2420254720;
 pub const MUIM_Popstring_Close: u32 = 2151865426;
 pub const MUIM_Popstring_Open: u32 = 2151831738;
 pub const MUIA_Popstring_Button: u32 = 2151862457;
@@ -1090,6 +1296,7 @@ pub const MUIA_Popstring_OpenHook: u32 = 2151849216;
 pub const MUIA_Popstring_String: u32 = 2151823850;
 pub const MUIA_Popstring_Toggle: u32 = 2151820154;
 pub const MUIC_Popobject: &[u8; 14] = b"Popobject.mui\0";
+pub const MUIB_Popobject: u32 = 2420253696;
 pub const MUIA_Popobject_Follow: u32 = 2151828661;
 pub const MUIA_Popobject_Light: u32 = 2151851427;
 pub const MUIA_Popobject_Object: u32 = 2151846883;
@@ -1098,9 +1305,11 @@ pub const MUIA_Popobject_StrObjHook: u32 = 2151873505;
 pub const MUIA_Popobject_Volatile: u32 = 2151830252;
 pub const MUIA_Popobject_WindowHook: u32 = 2151870868;
 pub const MUIC_Cycle: &[u8; 10] = b"Cycle.mui\0";
+pub const MUIB_Cycle: u32 = 2420247040;
 pub const MUIA_Cycle_Active: u32 = 2151815048;
 pub const MUIA_Cycle_Entries: u32 = 2151810601;
 pub const MUIC_Gauge: &[u8; 10] = b"Gauge.mui\0";
+pub const MUIB_Gauge: u32 = 2420248320;
 pub const MUIA_Gauge_Current: u32 = 2151870685;
 pub const MUIA_Gauge_Divide: u32 = 2151864543;
 pub const MUIA_Gauge_Horiz: u32 = 2151822045;
@@ -1108,6 +1317,7 @@ pub const MUIA_Gauge_InfoText: u32 = 2151857941;
 pub const MUIA_Gauge_Max: u32 = 2151857371;
 pub const MUIA_Gauge_DupInfoText: u32 = 2420248320;
 pub const MUIC_Image: &[u8; 10] = b"Image.mui\0";
+pub const MUIB_Image: u32 = 2420249344;
 pub const MUIA_Image_FontMatch: u32 = 2151842141;
 pub const MUIA_Image_FontMatchHeight: u32 = 2151849766;
 pub const MUIA_Image_FontMatchWidth: u32 = 2151823807;
@@ -1117,22 +1327,187 @@ pub const MUIA_Image_OldImage: u32 = 2151829309;
 pub const MUIA_Image_Spec: u32 = 2151822293;
 pub const MUIA_Image_State: u32 = 2151850925;
 pub const MUIC_Imagedisplay: &[u8; 17] = b"Imagedisplay.mui\0";
+pub const MUIB_Imagedisplay: u32 = 2420249088;
 pub const MUIA_Imagedisplay_Spec: u32 = 2151851335;
 pub const MUIA_Imagedisplay_UseDefSize: u32 = 2151815277;
 pub const MUIA_Imagedisplay_FreeHoriz: u32 = 2420249088;
 pub const MUIA_Imagedisplay_FreeVert: u32 = 2420249089;
 pub const MUIC_Popasl: &[u8; 11] = b"Popasl.mui\0";
+pub const MUIB_Popasl: u32 = 2420252928;
 pub const MUIA_Popasl_Active: u32 = 2151815991;
 pub const MUIA_Popasl_StartHook: u32 = 2151855875;
 pub const MUIA_Popasl_StopHook: u32 = 2151864530;
 pub const MUIA_Popasl_Type: u32 = 2151866173;
 pub const MUIC_Settingsgroup: &[u8; 18] = b"Settingsgroup.mui\0";
+pub const MUIB_Settingsgroup: u32 = 2420257024;
 pub const MUIM_Settingsgroup_ConfigToGadgets: u32 = 2151837763;
 pub const MUIM_Settingsgroup_GadgetsToConfig: u32 = 2151830082;
 pub const MUIC_Settings: &[u8; 13] = b"Settings.mui\0";
+pub const MUIB_Settings: u32 = 2420257280;
 pub const MUIC_Aboutmui: &[u8; 13] = b"Aboutmui.mui\0";
+pub const MUIB_Aboutmui: u32 = 2420244480;
 pub const MUIA_Aboutmui_Application: u32 = 2151818531;
 pub const MUIC_Configdata: &[u8; 15] = b"Configdata.mui\0";
+pub const MUIB_Configdata: u32 = 2420246784;
+pub const MUICFG_Invalid: i32 = -1;
+pub const MUICFG_Window_Spacing_Left: u32 = 1;
+pub const MUICFG_Window_Spacing_Right: u32 = 2;
+pub const MUICFG_Window_Spacing_Top: u32 = 3;
+pub const MUICFG_Window_Spacing_Bottom: u32 = 4;
+pub const MUICFG_Radio_HSpacing: u32 = 5;
+pub const MUICFG_Radio_VSpacing: u32 = 6;
+pub const MUICFG_Group_HSpacing: u32 = 7;
+pub const MUICFG_Group_VSpacing: u32 = 8;
+pub const MUICFG_Scrollbar_Arrangement: u32 = 9;
+pub const MUICFG_Listview_Refresh: u32 = 10;
+pub const MUICFG_Listview_Font_Leading: u32 = 11;
+pub const MUICFG_Listview_SmoothVal: u32 = 12;
+pub const MUICFG_Listview_Multi: u32 = 13;
+pub const MUICFG_GroupTitle_Position: u32 = 15;
+pub const MUICFG_GroupTitle_Color: u32 = 16;
+pub const MUICFG_Cycle_MenuCtrl_Level: u32 = 17;
+pub const MUICFG_Cycle_MenuCtrl_Position: u32 = 18;
+pub const MUICFG_Frame_Drag: u32 = 24;
+pub const MUICFG_Cycle_Menu_Recessed: u32 = 25;
+pub const MUICFG_Cycle_MenuCtrl_Speed: u32 = 26;
+pub const MUICFG_Listview_Smoothed: u32 = 27;
+pub const MUICFG_Window_Redraw: u32 = 29;
+pub const MUICFG_Font_Normal: u32 = 30;
+pub const MUICFG_Font_List: u32 = 31;
+pub const MUICFG_Font_Tiny: u32 = 32;
+pub const MUICFG_Font_Fixed: u32 = 33;
+pub const MUICFG_Font_Title: u32 = 34;
+pub const MUICFG_Font_Big: u32 = 35;
+pub const MUICFG_PublicScreen: u32 = 36;
+pub const MUICFG_Frame_Button: u32 = 43;
+pub const MUICFG_Frame_ImageButton: u32 = 44;
+pub const MUICFG_Frame_Text: u32 = 45;
+pub const MUICFG_Frame_String: u32 = 46;
+pub const MUICFG_Frame_ReadList: u32 = 47;
+pub const MUICFG_Frame_InputList: u32 = 48;
+pub const MUICFG_Frame_Prop: u32 = 49;
+pub const MUICFG_Frame_Gauge: u32 = 50;
+pub const MUICFG_Frame_Group: u32 = 51;
+pub const MUICFG_Frame_PopUp: u32 = 52;
+pub const MUICFG_Frame_Virtual: u32 = 53;
+pub const MUICFG_Frame_Slider: u32 = 54;
+pub const MUICFG_Background_Window: u32 = 55;
+pub const MUICFG_Background_Requester: u32 = 56;
+pub const MUICFG_Background_Button: u32 = 57;
+pub const MUICFG_Background_List: u32 = 58;
+pub const MUICFG_Background_Text: u32 = 59;
+pub const MUICFG_Background_Prop: u32 = 60;
+pub const MUICFG_Background_PopUp: u32 = 61;
+pub const MUICFG_Background_Selected: u32 = 62;
+pub const MUICFG_Background_ListCursor: u32 = 63;
+pub const MUICFG_Background_ListSelect: u32 = 64;
+pub const MUICFG_Background_ListSelCur: u32 = 65;
+pub const MUICFG_Image_ArrowUp: u32 = 66;
+pub const MUICFG_Image_ArrowDown: u32 = 67;
+pub const MUICFG_Image_ArrowLeft: u32 = 68;
+pub const MUICFG_Image_ArrowRight: u32 = 69;
+pub const MUICFG_Image_CheckMark: u32 = 70;
+pub const MUICFG_Image_RadioButton: u32 = 71;
+pub const MUICFG_Image_Cycle: u32 = 72;
+pub const MUICFG_Image_PopUp: u32 = 73;
+pub const MUICFG_Image_PopFile: u32 = 74;
+pub const MUICFG_Image_PopDrawer: u32 = 75;
+pub const MUICFG_Image_PropKnob: u32 = 76;
+pub const MUICFG_Image_Drawer: u32 = 77;
+pub const MUICFG_Image_HardDisk: u32 = 78;
+pub const MUICFG_Image_Disk: u32 = 79;
+pub const MUICFG_Image_Chip: u32 = 80;
+pub const MUICFG_Image_Volume: u32 = 81;
+pub const MUICFG_Image_Network: u32 = 82;
+pub const MUICFG_Image_Assign: u32 = 83;
+pub const MUICFG_Background_Register: u32 = 84;
+pub const MUICFG_Image_TapePlay: u32 = 85;
+pub const MUICFG_Image_TapePlayBack: u32 = 86;
+pub const MUICFG_Image_TapePause: u32 = 87;
+pub const MUICFG_Image_TapeStop: u32 = 88;
+pub const MUICFG_Image_TapeRecord: u32 = 89;
+pub const MUICFG_Background_Framed: u32 = 90;
+pub const MUICFG_Background_Slider: u32 = 91;
+pub const MUICFG_Background_SliderKnob: u32 = 92;
+pub const MUICFG_Image_TapeUp: u32 = 93;
+pub const MUICFG_Image_TapeDown: u32 = 94;
+pub const MUICFG_Keyboard_Press: u32 = 95;
+pub const MUICFG_Keyboard_Toggle: u32 = 96;
+pub const MUICFG_Keyboard_Up: u32 = 97;
+pub const MUICFG_Keyboard_Down: u32 = 98;
+pub const MUICFG_Keyboard_PageUp: u32 = 99;
+pub const MUICFG_Keyboard_PageDown: u32 = 100;
+pub const MUICFG_Keyboard_Top: u32 = 101;
+pub const MUICFG_Keyboard_Bottom: u32 = 102;
+pub const MUICFG_Keyboard_Left: u32 = 103;
+pub const MUICFG_Keyboard_Right: u32 = 104;
+pub const MUICFG_Keyboard_WordLeft: u32 = 105;
+pub const MUICFG_Keyboard_WordRight: u32 = 106;
+pub const MUICFG_Keyboard_LineStart: u32 = 107;
+pub const MUICFG_Keyboard_LineEnd: u32 = 108;
+pub const MUICFG_Keyboard_NextGadget: u32 = 109;
+pub const MUICFG_Keyboard_PrevGadget: u32 = 110;
+pub const MUICFG_Keyboard_GadgetOff: u32 = 111;
+pub const MUICFG_Keyboard_CloseWindow: u32 = 112;
+pub const MUICFG_Keyboard_NextWindow: u32 = 113;
+pub const MUICFG_Keyboard_PrevWindow: u32 = 114;
+pub const MUICFG_Keyboard_Help: u32 = 115;
+pub const MUICFG_Keyboard_Popup: u32 = 116;
+pub const MUICFG_Window_Positions: u32 = 122;
+pub const MUICFG_Balance_Look: u32 = 123;
+pub const MUICFG_Font_Button: u32 = 128;
+pub const MUICFG_Scrollbar_Type: u32 = 131;
+pub const MUICFG_String_Background: u32 = 132;
+pub const MUICFG_String_Text: u32 = 133;
+pub const MUICFG_String_ActiveBackground: u32 = 134;
+pub const MUICFG_String_ActiveText: u32 = 135;
+pub const MUICFG_Font_Knob: u32 = 136;
+pub const MUICFG_Drag_LeftButton: u32 = 137;
+pub const MUICFG_Drag_MiddleButton: u32 = 138;
+pub const MUICFG_Drag_LMBModifier: u32 = 139;
+pub const MUICFG_Drag_MMBModifier: u32 = 140;
+pub const MUICFG_Drag_Autostart: u32 = 141;
+pub const MUICFG_Drag_Autostart_Length: u32 = 142;
+pub const MUICFG_ActiveObject_Color: u32 = 143;
+pub const MUICFG_Frame_Knob: u32 = 144;
+pub const MUICFG_Dragndrop_Look: u32 = 148;
+pub const MUICFG_Background_Page: u32 = 149;
+pub const MUICFG_Background_ReadList: u32 = 150;
+pub const MUICFG_String_Cursor: u32 = 1024;
+pub const MUICFG_String_MarkedBackground: u32 = 1025;
+pub const MUICFG_String_MarkedText: u32 = 1026;
+pub const MUICFG_Register_TruncateTitles: u32 = 1027;
+pub const MUICFG_Window_Refresh: u32 = 1028;
+pub const MUICFG_Screen_Mode: u32 = 1285;
+pub const MUICFG_Screen_Mode_ID: u32 = 1286;
+pub const MUICFG_Screen_Width: u32 = 1287;
+pub const MUICFG_Screen_Height: u32 = 1288;
+pub const MUICFG_WindowPos: u32 = 1289;
+pub const MUICFG_Window_Buttons: u32 = 1290;
+pub const MUICFG_CustomFrame_1: u32 = 1536;
+pub const MUICFG_CustomFrame_2: u32 = 1537;
+pub const MUICFG_CustomFrame_3: u32 = 1538;
+pub const MUICFG_CustomFrame_4: u32 = 1539;
+pub const MUICFG_CustomFrame_5: u32 = 1540;
+pub const MUICFG_CustomFrame_6: u32 = 1541;
+pub const MUICFG_CustomFrame_7: u32 = 1542;
+pub const MUICFG_CustomFrame_8: u32 = 1543;
+pub const MUICFG_CustomFrame_9: u32 = 1544;
+pub const MUICFG_CustomFrame_10: u32 = 1545;
+pub const MUICFG_CustomFrame_11: u32 = 1546;
+pub const MUICFG_CustomFrame_12: u32 = 1547;
+pub const MUICFG_CustomFrame_13: u32 = 1548;
+pub const MUICFG_CustomFrame_14: u32 = 1549;
+pub const MUICFG_CustomFrame_15: u32 = 1550;
+pub const MUICFG_CustomFrame_16: u32 = 1551;
+pub const MUICFG_PublicScreen_PopToFront: u32 = 1792;
+pub const MUICFG_Iconification_Hotkey: u32 = 1793;
+pub const MUICFG_Iconification_ShowIcon: u32 = 1794;
+pub const MUICFG_Iconification_ShowMenu: u32 = 1795;
+pub const MUICFG_Iconification_OnStartup: u32 = 1796;
+pub const MUICFG_Interfaces_EnableARexx: u32 = 1797;
+pub const MUICFG_BubbleHelp_FirstDelay: u32 = 1798;
+pub const MUICFG_BubbleHelp_NextDelay: u32 = 1799;
 pub const MUIM_Configdata_LoadPubScreens: u32 = 2420246824;
 pub const MUIM_Configdata_GetPubScrnDesc: u32 = 2420246825;
 pub const MUIM_Configdata_GetWindowPos: u32 = 2420246826;
@@ -1150,18 +1525,24 @@ pub const MUIM_Configdata_SetString: u32 = 2420246793;
 pub const MUIA_Configdata_Application: u32 = 2420246784;
 pub const MUIA_Configdata_ApplicationBase: u32 = 2420246786;
 pub const MUIC_Imageadjust: &[u8; 16] = b"Imageadjust.mui\0";
+pub const MUIB_Imageadjust: u32 = 2420248832;
 pub const MUIA_Imageadjust_Type: u32 = 2151821099;
 pub const MUIA_Imageadjust_Spec: u32 = 2151840225;
 pub const MUIA_Imageadjust_Originator: u32 = 2420248832;
 pub const MUIC_Popimage: &[u8; 13] = b"Popimage.mui\0";
+pub const MUIB_Popimage: u32 = 2420253440;
 pub const MUIC_Scale: &[u8; 10] = b"Scale.mui\0";
+pub const MUIB_Scale: u32 = 2420256000;
 pub const MUIA_Scale_Horiz: u32 = 2151846298;
 pub const MUIC_Radio: &[u8; 10] = b"Radio.mui\0";
+pub const MUIB_Radio: u32 = 2420255232;
 pub const MUIA_Radio_Active: u32 = 2151848769;
 pub const MUIA_Radio_Entries: u32 = 2151855777;
 pub const MUIC_Balance: &[u8; 12] = b"Balance.mui\0";
+pub const MUIB_Balance: u32 = 2420245248;
 pub const MUIA_Balance_Quiet: u32 = 2420245248;
 pub const MUIC_Pendisplay: &[u8; 15] = b"Pendisplay.mui\0";
+pub const MUIB_Pendisplay: u32 = 2420252672;
 pub const MUIM_Pendisplay_SetColormap: u32 = 2151826343;
 pub const MUIM_Pendisplay_SetMUIPen: u32 = 2151837389;
 pub const MUIM_Pendisplay_SetRGB: u32 = 2151809836;
@@ -1170,15 +1551,19 @@ pub const MUIA_Pendisplay_Reference: u32 = 2151865380;
 pub const MUIA_Pendisplay_RGBcolor: u32 = 2151850409;
 pub const MUIA_Pendisplay_Spec: u32 = 2151850500;
 pub const MUIC_Penadjust: &[u8; 14] = b"Penadjust.mui\0";
+pub const MUIB_Penadjust: u32 = 2420252416;
 pub const MUIA_Penadjust_PSIMode: u32 = 2151816379;
 pub const MUIC_Poppen: &[u8; 11] = b"Poppen.mui\0";
+pub const MUIB_Poppen: u32 = 2420254464;
 pub const MUIC_Colorfield: &[u8; 15] = b"Colorfield.mui\0";
+pub const MUIB_Colorfield: u32 = 2420246528;
 pub const MUIA_Colorfield_Pen: u32 = 2151838010;
 pub const MUIA_Colorfield_Red: u32 = 2151840246;
 pub const MUIA_Colorfield_Green: u32 = 2151826534;
 pub const MUIA_Colorfield_Blue: u32 = 2151863216;
 pub const MUIA_Colorfield_RGB: u32 = 2151835514;
 pub const MUIC_Coloradjust: &[u8; 16] = b"Coloradjust.mui\0";
+pub const MUIB_Coloradjust: u32 = 2420246272;
 pub const MUIA_Coloradjust_Red: u32 = 2151812778;
 pub const MUIA_Coloradjust_Green: u32 = 2151843243;
 pub const MUIA_Coloradjust_Blue: u32 = 2151856291;
@@ -1186,12 +1571,17 @@ pub const MUIA_Coloradjust_RGB: u32 = 2151872665;
 pub const MUIA_Coloradjust_ModeID: u32 = 2151869529;
 pub const MUIC_Mccprefs: &[u8; 13] = b"Mccprefs.mui\0";
 pub const MUIC_Frameadjust: &[u8; 16] = b"Frameadjust.mui\0";
+pub const MUIB_Frameadjust: u32 = 2420247808;
 pub const MUIA_Frameadjust_Spec: u32 = 2420247808;
 pub const MUIC_Framedisplay: &[u8; 17] = b"Framedisplay.mui\0";
+pub const MUIB_Framedisplay: u32 = 2420248064;
 pub const MUIA_Framedisplay_Spec: u32 = 2151815060;
 pub const MUIC_Popframe: &[u8; 13] = b"Popframe.mui\0";
+pub const MUIB_Popframe: u32 = 2420253184;
 pub const MUIC_Volumelist: &[u8; 15] = b"Volumelist.mui\0";
+pub const MUIB_Volumelist: u32 = 2420250112;
 pub const MUIC_Dirlist: &[u8; 12] = b"Dirlist.mui\0";
+pub const MUIB_Dirlist: u32 = 2420250624;
 pub const MUIM_Dirlist_ReRead: u32 = 2151820657;
 pub const MUIA_Dirlist_AcceptPattern: u32 = 2151839242;
 pub const MUIA_Dirlist_Directory: u32 = 2151868993;
@@ -1212,8 +1602,10 @@ pub const MUIA_Dirlist_SortType: u32 = 2151819452;
 pub const MUIA_Dirlist_Status: u32 = 2151825630;
 pub const MUIC_Numericbutton: &[u8; 18] = b"Numericbutton.mui\0";
 pub const MUIC_Poplist: &[u8; 12] = b"Poplist.mui\0";
+pub const MUIB_Poplist: u32 = 2420253952;
 pub const MUIA_Poplist_Array: u32 = 2151811148;
 pub const MUIC_Popscreen: &[u8; 14] = b"Popscreen.mui\0";
+pub const MUIB_Popscreen: u32 = 2420254208;
 pub const MUIC_Crawling: &[u8; 13] = b"Crawling.mcc\0";
 pub const MUIC_Levelmeter: &[u8; 15] = b"Levelmeter.mui\0";
 pub const MUIA_Levelmeter_Label: u32 = 2151812565;
@@ -1225,6 +1617,7 @@ pub const MUIA_Dtpic_Fade: u32 = 2151810089;
 pub const MUIA_Dtpic_LightenOnMouse: u32 = 2151847530;
 pub const MUIA_Dtpic_Name: u32 = 2151824754;
 pub const MUIC_Palette: &[u8; 12] = b"Palette.mui\0";
+pub const MUIB_Palette: u32 = 2420279808;
 pub const MUIA_Palette_Entries: u32 = 2151850968;
 pub const MUIA_Palette_Groupable: u32 = 2151824999;
 pub const MUIA_Palette_Names: u32 = 2151859106;
@@ -1243,6 +1636,7 @@ pub const MUIA_Process_SourceObject: u32 = 2151813794;
 pub const MUIA_Process_StackSize: u32 = 2151821520;
 pub const MUIA_Process_Task: u32 = 2151854371;
 pub const MUIC_Pixmap: &[u8; 11] = b"Pixmap.mui\0";
+pub const MUIB_Pixmap: u32 = 2420258304;
 pub const MUIM_Pixmap_DrawSection: u32 = 2151861775;
 pub const MUIA_Pixmap_Alpha: u32 = 2151817199;
 pub const MUIA_Pixmap_CLUT: u32 = 2151810090;
@@ -1278,6 +1672,7 @@ pub const MUIV_Panel_Title_Text_Centered: u32 = 0;
 pub const MUIV_Panel_Title_Text_Left: u32 = 1;
 pub const MUIV_Panel_Title_Text_Right: u32 = 2;
 pub const MUIC_DragHandle: &[u8; 15] = b"DragHandle.mui\0";
+pub const MUIB_DragHandle: u32 = 2420252928;
 pub const MUIA_DragHandle_Vertical: u32 = 2420252928;
 pub const MUIC_PanelTitle: &[u8; 15] = b"PanelTitle.mui\0";
 pub const MUIA_PanelTitle_Text: u32 = 3221229569;
@@ -1308,6 +1703,1453 @@ pub const MUIM_PanelGroup_GetPanelState: u32 = 3238002948;
 pub const MUIM_PanelGroup_ScanPanels: u32 = 3238002949;
 pub const MUIV_PanelGroup_Panel_Collapsed: u32 = 0;
 pub const MUIV_PanelGroup_Panel_Expanded: u32 = 1;
+pub const MUII_WindowBack: u32 = 0;
+pub const MUII_RequesterBack: u32 = 1;
+pub const MUII_ButtonBack: u32 = 2;
+pub const MUII_ListBack: u32 = 3;
+pub const MUII_TextBack: u32 = 4;
+pub const MUII_PropBack: u32 = 5;
+pub const MUII_PopupBack: u32 = 6;
+pub const MUII_SelectedBack: u32 = 7;
+pub const MUII_ListCursor: u32 = 8;
+pub const MUII_ListSelect: u32 = 9;
+pub const MUII_ListSelCur: u32 = 10;
+pub const MUII_ArrowUp: u32 = 11;
+pub const MUII_ArrowDown: u32 = 12;
+pub const MUII_ArrowLeft: u32 = 13;
+pub const MUII_ArrowRight: u32 = 14;
+pub const MUII_CheckMark: u32 = 15;
+pub const MUII_RadioButton: u32 = 16;
+pub const MUII_Cycle: u32 = 17;
+pub const MUII_PopUp: u32 = 18;
+pub const MUII_PopFile: u32 = 19;
+pub const MUII_PopDrawer: u32 = 20;
+pub const MUII_PropKnob: u32 = 21;
+pub const MUII_Drawer: u32 = 22;
+pub const MUII_HardDisk: u32 = 23;
+pub const MUII_Disk: u32 = 24;
+pub const MUII_Chip: u32 = 25;
+pub const MUII_Volume: u32 = 26;
+pub const MUII_RegisterBack: u32 = 27;
+pub const MUII_Network: u32 = 28;
+pub const MUII_Assign: u32 = 29;
+pub const MUII_TapePlay: u32 = 30;
+pub const MUII_TapePlayBack: u32 = 31;
+pub const MUII_TapePause: u32 = 32;
+pub const MUII_TapeStop: u32 = 33;
+pub const MUII_TapeRecord: u32 = 34;
+pub const MUII_GroupBack: u32 = 35;
+pub const MUII_SliderBack: u32 = 36;
+pub const MUII_SliderKnob: u32 = 37;
+pub const MUII_TapeUp: u32 = 38;
+pub const MUII_TapeDown: u32 = 39;
+pub const MUII_PageBack: u32 = 40;
+pub const MUII_ReadListBack: u32 = 41;
+pub const MUII_Count: u32 = 42;
+pub const MUII_BACKGROUND: u32 = 128;
+pub const MUII_SHADOW: u32 = 129;
+pub const MUII_SHINE: u32 = 130;
+pub const MUII_FILL: u32 = 131;
+pub const MUII_SHADOWBACK: u32 = 132;
+pub const MUII_SHADOWFILL: u32 = 133;
+pub const MUII_SHADOWSHINE: u32 = 134;
+pub const MUII_FILLBACK: u32 = 135;
+pub const MUII_FILLSHINE: u32 = 136;
+pub const MUII_SHINEBACK: u32 = 137;
+pub const MUII_FILLBACK2: u32 = 138;
+pub const MUII_HSHINEBACK: u32 = 139;
+pub const MUII_HSHADOWBACK: u32 = 140;
+pub const MUII_HSHINESHINE: u32 = 141;
+pub const MUII_HSHADOWSHADOW: u32 = 142;
+pub const MUII_MARKSHINE: u32 = 143;
+pub const MUII_MARKHALFSHINE: u32 = 144;
+pub const MUII_MARKBACKGROUND: u32 = 145;
+pub const MUII_LASTPAT: u32 = 146;
+pub const MUI_RXERR_BADDEFINITION: i32 = -1;
+pub const MUI_RXERR_OUTOFMEMORY: i32 = -2;
+pub const MUI_RXERR_UNKNOWNCOMMAND: i32 = -3;
+pub const MUI_RXERR_BADSYNTAX: i32 = -4;
+pub const MUIC_AboutWindow: &[u8; 16] = b"AboutWindow.mcc\0";
+pub const MUIB_AboutWindow: u32 = 2420573184;
+pub const MUIA_AboutWindow_Image: u32 = 2420573184;
+pub const MUIA_AboutWindow_Title: u32 = 2420573185;
+pub const MUIA_AboutWindow_Version_Number: u32 = 2420573186;
+pub const MUIA_AboutWindow_Version_Date: u32 = 2420573187;
+pub const MUIA_AboutWindow_Version_Extra: u32 = 2420573188;
+pub const MUIA_AboutWindow_Copyright: u32 = 2420573189;
+pub const MUIA_AboutWindow_Description: u32 = 2420573190;
+pub const MUIA_AboutWindow_Authors: u32 = 2420573191;
+pub const MUIA_AboutWindow_Sponsors: u32 = 2420573192;
+pub const MUIC_Calendar: &[u8; 13] = b"Calendar.mcc\0";
+pub const MUIB_Calendar: u32 = 2420572416;
+pub const MUIA_Calendar_Date: u32 = 2420572416;
+pub const MUIA_Calendar_MonthDay: u32 = 2420572417;
+pub const MUIA_Calendar_MonthDay0: u32 = 2420572418;
+pub const MUIA_Calendar_Month: u32 = 2420572419;
+pub const MUIA_Calendar_Month0: u32 = 2420572420;
+pub const MUIA_Calendar_Year: u32 = 2420572421;
+pub const MUIA_Calendar_DayLabels: u32 = 2420572422;
+pub const MUIC_Clock: &[u8; 10] = b"Clock.mcc\0";
+pub const MUIB_Clock: u32 = 2420572160;
+pub const MUIA_Clock_Hour: u32 = 2420572160;
+pub const MUIA_Clock_Min: u32 = 2420572161;
+pub const MUIA_Clock_Sec: u32 = 2420572162;
+pub const MUIA_Clock_Time: u32 = 2420572163;
+pub const MUIA_Clock_Ticked: u32 = 2420572164;
+pub const MUIA_Clock_Frozen: u32 = 2420572165;
+pub const MUIA_Clock_EditHand: u32 = 2420572166;
+pub const MUIV_Clock_EditHand_Hour: u32 = 0;
+pub const MUIV_Clock_EditHand_Minute: u32 = 1;
+pub const MUIV_Clock_EditHand_Second: u32 = 2;
+pub const MUIM_Clock_Timer: u32 = 2420572160;
+pub const MUIC_Flexgroup: &[u8; 14] = b"Flexgroup.mcc\0";
+pub const MUIB_Flexgroup: u32 = 2420573952;
+pub const MUIA_Flexgroup_Direction: u32 = 2420573952;
+pub const MUIA_Flexgroup_Justify: u32 = 2420573953;
+pub const MUIA_Flexgroup_Align: u32 = 2420573954;
+pub const MUIA_Flexgroup_Gap: u32 = 2420573955;
+pub const MUIA_Flexgroup_Wrap: u32 = 2420573956;
+pub const MUIC_Graph: &[u8; 10] = b"Graph.mcc\0";
+pub const MUIB_Graph: u32 = 2420572160;
+pub const MUIA_Graph_InfoText: u32 = 2420572161;
+pub const MUIA_Graph_EntryCount: u32 = 2420572162;
+pub const MUIA_Graph_Aggregate: u32 = 2420572163;
+pub const MUIA_Graph_PeriodCeiling: u32 = 2420572176;
+pub const MUIA_Graph_PeriodStep: u32 = 2420572177;
+pub const MUIA_Graph_PeriodInterval: u32 = 2420572178;
+pub const MUIA_Graph_ValueCeiling: u32 = 2420572192;
+pub const MUIA_Graph_ValueStep: u32 = 2420572193;
+pub const MUIA_Graph_ManualRefresh: u32 = 2420572414;
+pub const MUIA_Graph_PeriodicTick: u32 = 2420572415;
+pub const MUIM_Graph_GetSourceHandle: u32 = 2420572161;
+pub const MUIM_Graph_SetSourceAttrib: u32 = 2420572162;
+pub const MUIM_Graph_Reset: u32 = 2420572175;
+pub const MUIM_Graph_Timer: u32 = 2420572415;
+pub const MUIV_Graph_Source_ReadHook: u32 = 1;
+pub const MUIV_Graph_Source_PenSrc: u32 = 2;
+pub const MUIV_Graph_Source_Pen: u32 = 3;
+pub const MUIV_Graph_Source_FillPenSrc: u32 = 4;
+pub const MUIV_Graph_Source_FillPen: u32 = 5;
+pub const MUIC_IconImage: &[u8; 14] = b"IconImage.mcc\0";
+pub const MUIB_IconImage: u32 = 2420572928;
+pub const MUIA_IconImage_DiskObject: u32 = 2420572928;
+pub const MUIA_IconImage_File: u32 = 2420572929;
+pub const MUIC_LoginWindow: &[u8; 16] = b"LoginWindow.mcc\0";
+pub const MUIB_LoginWindow: u32 = 2420572672;
+pub const MUIM_LoginWindow_OK: u32 = 2420572672;
+pub const MUIM_LoginWindow_Cancel: u32 = 2420572673;
+pub const MUIA_LoginWindow_Title: u32 = 2420572677;
+pub const MUIA_LoginWindow_LoginLogo: u32 = 2420572678;
+pub const MUIA_LoginWindow_LogoFrame: u32 = 2420572679;
+pub const MUIA_LoginWindow_DetailsFrame: u32 = 2420572680;
+pub const MUIA_LoginWindow_UserName: u32 = 2420572681;
+pub const MUIA_LoginWindow_UserName_Status: u32 = 2420572682;
+pub const MUIA_LoginWindow_UserPass: u32 = 2420572683;
+pub const MUIA_LoginWindow_UserPass_Disabled: u32 = 2420572684;
+pub const MUIA_LoginWindow_Method: u32 = 2420572685;
+pub const MUIA_LoginWindow_Method_Status: u32 = 2420572686;
+pub const MUIA_LoginWindow_LocalLogin_Disabled: u32 = 2420572687;
+pub const MUIA_LoginWindow_Cancel_Disabled: u32 = 2420572688;
+pub const MUIA_LoginWindow_Prompt: u32 = 2420572689;
+pub const MUIA_LoginWindow_SystemMode: u32 = 2420572690;
+pub const MUIC_PrefsEditor: &[u8; 16] = b"PrefsEditor.mcc\0";
+pub const MUIB_PrefsEditor: u32 = 2420573440;
+pub const MUIM_PrefsEditor_Test: u32 = 2420573440;
+pub const MUIM_PrefsEditor_Revert: u32 = 2420573441;
+pub const MUIM_PrefsEditor_Save: u32 = 2420573442;
+pub const MUIM_PrefsEditor_Use: u32 = 2420573443;
+pub const MUIM_PrefsEditor_Cancel: u32 = 2420573444;
+pub const MUIM_PrefsEditor_Import: u32 = 2420573445;
+pub const MUIM_PrefsEditor_Export: u32 = 2420573446;
+pub const MUIM_PrefsEditor_ImportFH: u32 = 2420573447;
+pub const MUIM_PrefsEditor_ExportFH: u32 = 2420573448;
+pub const MUIM_PrefsEditor_SetDefaults: u32 = 2420573449;
+pub const MUIA_PrefsEditor_Name: u32 = 2420573440;
+pub const MUIA_PrefsEditor_Changed: u32 = 2420573441;
+pub const MUIA_PrefsEditor_Testing: u32 = 2420573442;
+pub const MUIA_PrefsEditor_CanSave: u32 = 2420573444;
+pub const MUIA_PrefsEditor_CanTest: u32 = 2420573445;
+pub const MUIA_PrefsEditor_CanUse: u32 = 2420573447;
+pub const MUIA_PrefsEditor_Path: u32 = 2420573443;
+pub const MUIA_PrefsEditor_IconTool: u32 = 2420573446;
+pub const MUIC_SystemPrefsWindow: &[u8; 22] = b"SystemPrefsWindow.mcc\0";
+pub const MUIB_SystemPrefsWindow: u32 = 2420573696;
+pub const MUIC_Aboutbox: &[u8; 13] = b"Aboutbox.mcc\0";
+pub const MUIA_Aboutbox_Credits: u32 = 4275109889;
+pub const MUIA_Aboutbox_LogoData: u32 = 4275109890;
+pub const MUIA_Aboutbox_LogoFallbackMode: u32 = 4275109891;
+pub const MUIA_Aboutbox_LogoFile: u32 = 4275109892;
+pub const MUIA_Aboutbox_Build: u32 = 4275109918;
+pub const MUIV_Aboutbox_LogoFallbackMode_NoLogo: u32 = 0;
+pub const MUIV_Aboutbox_LogoFallbackMode_Auto: u32 = 1145391360;
+pub const MUIC_BWin: &[u8; 9] = b"BWin.mcc\0";
+pub const MUIA_BWin_Base: u32 = 4274585900;
+pub const MUIA_BWin_NoDragBar: u32 = 4274585909;
+pub const MUIA_BWin_NoSize: u32 = 4274585910;
+pub const MUIA_BWin_NoClose: u32 = 4274585911;
+pub const MUIA_BWin_ShowDragBar: u32 = 4274585912;
+pub const MUIA_BWin_ShowSize: u32 = 4274585913;
+pub const MUIA_BWin_ShowClose: u32 = 4274585914;
+pub const MUIA_BWin_AutoShow: u32 = 4274585915;
+pub const MUIA_BWin_Save: u32 = 4274585916;
+pub const MUIA_BWin_NoCloseItem: u32 = 4274585917;
+pub const MUIA_BWin_NoHideItem: u32 = 4274585918;
+pub const MUIA_BWin_DragBarTop: u32 = 4274585919;
+pub const MUIA_BWin_Background: u32 = 4274585920;
+pub const MUIA_BWin_Borders: u32 = 4274585921;
+pub const MUIA_BWin_UserItemID: u32 = 4274585922;
+pub const MUIA_BWin_InnerLeft: u32 = 4274585923;
+pub const MUIA_BWin_InnerTop: u32 = 4274585924;
+pub const MUIA_BWin_InnerRight: u32 = 4274585925;
+pub const MUIA_BWin_InnerBottom: u32 = 4274585926;
+pub const MUIM_BWin_AddUserItem: u32 = 4274585901;
+pub const MUIM_BWin_RemoveUserItem: u32 = 4274585902;
+pub const MUIC_BetterString: &[u8; 17] = b"BetterString.mcc\0";
+pub const MUIA_BetterString_SelectSize: u32 = 2902462465;
+pub const MUIA_BetterString_StayActive: u32 = 2902462467;
+pub const MUIA_BetterString_Columns: u32 = 2902462469;
+pub const MUIA_BetterString_NoInput: u32 = 2902462471;
+pub const MUIA_BetterString_KeyUpFocus: u32 = 2902462472;
+pub const MUIA_BetterString_KeyDownFocus: u32 = 2902462473;
+pub const MUIA_BetterString_InactiveContents: u32 = 2902462474;
+pub const MUIA_BetterString_NoShortcuts: u32 = 2902462476;
+pub const MUIA_BetterString_SelectOnActive: u32 = 2902462477;
+pub const MUIA_BetterString_NoNotify: u32 = 2902462478;
+pub const MUIM_BetterString_Insert: u32 = 2902462466;
+pub const MUIM_BetterString_ClearSelected: u32 = 2902462468;
+pub const MUIM_BetterString_FileNameStart: u32 = 2902462470;
+pub const MUIM_BetterString_DoAction: u32 = 2902462475;
+pub const MUIV_BetterString_Insert_StartOfString: u32 = 0;
+pub const MUIV_BetterString_Insert_EndOfString: u32 = 4294967294;
+pub const MUIV_BetterString_Insert_BufferPos: u32 = 4294967295;
+pub const MUIR_BetterString_FileNameStart_Volume: i32 = -1;
+pub const MUIC_Busy: &[u8; 9] = b"Busy.mcc\0";
+pub const MUIB_Busy: u32 = 2147614720;
+pub const MUIA_Busy_ShowHideIH: u32 = 2147614889;
+pub const MUIA_Busy_Speed: u32 = 2147614793;
+pub const MUIV_Busy_Speed_Off: u32 = 0;
+pub const MUIV_Busy_Speed_User: i32 = -1;
+pub const MUIM_Busy_Move: u32 = 2147614721;
+pub const MUIC_Calltips: &[u8; 13] = b"Calltips.mcc\0";
+pub const MUIA_Calltips_Rectangle: u32 = 4274995456;
+pub const MUIA_Calltips_Layout: u32 = 4274995457;
+pub const MUIA_Calltips_Source: u32 = 4274995458;
+pub const MUIA_Calltips_MarginLeft: u32 = 4274995460;
+pub const MUIA_Calltips_MarginTop: u32 = 4274995461;
+pub const MUIV_Calltips_Layout_Exact: u32 = 0;
+pub const MUIM_Calltips_SetRectangle: u32 = 4274995456;
+pub const MUIM_Calltips_ParentSetup: u32 = 4274995457;
+pub const MUIM_Calltips_ParentCleanup: u32 = 4274995458;
+pub const MUIM_Calltips_ParentShow: u32 = 4274995459;
+pub const MUIM_Calltips_ParentHide: u32 = 4274995460;
+pub const MUIM_Calltips_ParentWindowArranged: u32 = 4274995461;
+pub const MUIC_HotkeyString: &[u8; 17] = b"HotkeyString.mcc\0";
+pub const MUIA_HotkeyString_Snoop: u32 = 2902462464;
+pub const MUIA_HotkeyString_IX: u32 = 2902462466;
+pub const MUIC_Lamp: &[u8; 9] = b"Lamp.mcc\0";
+pub const MUIM_Lamp_SetRGB: u32 = 2243493896;
+pub const MUIA_Lamp_Type: u32 = 2243493889;
+pub const MUIA_Lamp_Color: u32 = 2243493890;
+pub const MUIA_Lamp_ColorType: u32 = 2243493891;
+pub const MUIA_Lamp_Red: u32 = 2243493892;
+pub const MUIA_Lamp_Green: u32 = 2243493893;
+pub const MUIA_Lamp_Blue: u32 = 2243493894;
+pub const MUIA_Lamp_PenSpec: u32 = 2243493895;
+pub const MUIV_Lamp_Type_Tiny: u32 = 0;
+pub const MUIV_Lamp_Type_Small: u32 = 1;
+pub const MUIV_Lamp_Type_Medium: u32 = 2;
+pub const MUIV_Lamp_Type_Big: u32 = 3;
+pub const MUIV_Lamp_Type_Huge: u32 = 4;
+pub const MUIV_Lamp_ColorType_UserDefined: u32 = 0;
+pub const MUIV_Lamp_ColorType_Color: u32 = 1;
+pub const MUIV_Lamp_ColorType_PenSpec: u32 = 2;
+pub const MUIV_Lamp_Color_Off: u32 = 0;
+pub const MUIV_Lamp_Color_Ok: u32 = 1;
+pub const MUIV_Lamp_Color_Warning: u32 = 2;
+pub const MUIV_Lamp_Color_Error: u32 = 3;
+pub const MUIV_Lamp_Color_FatalError: u32 = 4;
+pub const MUIV_Lamp_Color_Processing: u32 = 5;
+pub const MUIV_Lamp_Color_LookingUp: u32 = 6;
+pub const MUIV_Lamp_Color_Connecting: u32 = 7;
+pub const MUIV_Lamp_Color_SendingData: u32 = 8;
+pub const MUIV_Lamp_Color_ReceivingData: u32 = 9;
+pub const MUIV_Lamp_Color_LoadingData: u32 = 10;
+pub const MUIV_Lamp_Color_SavingData: u32 = 11;
+pub const MUIC_Listtree: &[u8; 13] = b"Listtree.mcc\0";
+pub const MUIA_Listtree_Active: u32 = 2147614752;
+pub const MUIA_Listtree_Quiet: u32 = 2147614730;
+pub const MUIA_Listtree_DoubleClick: u32 = 2147614733;
+pub const MUIA_Listtree_ConstructHook: u32 = 2147614742;
+pub const MUIA_Listtree_DestructHook: u32 = 2147614743;
+pub const MUIA_Listtree_DisplayHook: u32 = 2147614744;
+pub const MUIA_Listtree_Title: u32 = 2147614741;
+pub const MUIA_Listtree_Format: u32 = 2147614740;
+pub const MUIA_Listtree_DragDropSort: u32 = 2147614769;
+pub const MUIA_Listtree_SortHook: u32 = 2147614736;
+pub const MUIV_Listtree_FindName_ListNode_Root: u32 = 0;
+pub const MUIV_Listtree_FindName_ListNode_Active: i32 = -2;
+pub const MUIV_Listtree_FindName_Flags_Visible: u32 = 16384;
+pub const MUIV_Listtree_FindName_Flags_SameLevel: u32 = 32768;
+pub const MUIV_Listtree_GetEntry_Position_Head: u32 = 0;
+pub const MUIV_Listtree_GetEntry_Position_Tail: i32 = -1;
+pub const MUIV_Listtree_GetEntry_Position_Active: i32 = -2;
+pub const MUIV_Listtree_GetEntry_Position_Next: i32 = -3;
+pub const MUIV_Listtree_GetEntry_Position_Previous: i32 = -4;
+pub const MUIV_Listtree_GetEntry_Position_Parent: i32 = -5;
+pub const MUIV_Listtree_GetEntry_Flags_Visible: u32 = 16384;
+pub const MUIV_Listtree_GetEntry_Flags_SameLevel: u32 = 32768;
+pub const MUIV_Listtree_GetEntry_ListNode_Root: u32 = 0;
+pub const MUIV_Listtree_GetEntry_ListNode_Active: i32 = -2;
+pub const MUIV_Listtree_GetNr_TreeNode_Active: i32 = -2;
+pub const MUIV_Listtree_GetNr_Flags_ListEmpty: u32 = 4096;
+pub const MUIV_Listtree_GetNr_Flags_CountList: u32 = 8192;
+pub const MUIV_Listtree_GetNr_Flags_CountLevel: u32 = 16384;
+pub const MUIV_Listtree_GetNr_Flags_CountAll: u32 = 32768;
+pub const MUIV_Listtree_Remove_ListNode_Root: u32 = 0;
+pub const MUIV_Listtree_Remove_ListNode_Active: i32 = -2;
+pub const MUIV_Listtree_Remove_TreeNode_Head: u32 = 0;
+pub const MUIV_Listtree_Remove_TreeNode_Tail: i32 = -1;
+pub const MUIV_Listtree_Remove_TreeNode_Active: i32 = -2;
+pub const MUIV_Listtree_Remove_TreeNode_All: i32 = -3;
+pub const MUIV_Listtree_Rename_TreeNode_Active: i32 = -2;
+pub const MUIV_Listtree_Rename_Flags_User: u32 = 256;
+pub const MUIV_Listtree_Rename_Flags_NoRefresh: u32 = 512;
+pub const MUIV_Listtree_Insert_ListNode_Root: u32 = 0;
+pub const MUIV_Listtree_Insert_ListNode_Active: i32 = -2;
+pub const MUIV_Listtree_Insert_PrevNode_Head: u32 = 0;
+pub const MUIV_Listtree_Insert_PrevNode_Tail: i32 = -1;
+pub const MUIV_Listtree_Insert_PrevNode_Active: i32 = -2;
+pub const MUIV_Listtree_Insert_PrevNode_Sorted: i32 = -4;
+pub const MUIV_Listtree_Insert_Flags_NextNode: u32 = 4096;
+pub const MUIV_Listtree_Insert_Flags_Active: u32 = 8192;
+pub const MUIV_Listtree_Open_ListNode_Root: u32 = 0;
+pub const MUIV_Listtree_Open_ListNode_Parent: i32 = -1;
+pub const MUIV_Listtree_Open_ListNode_Active: i32 = -2;
+pub const MUIV_Listtree_Open_TreeNode_Head: u32 = 0;
+pub const MUIV_Listtree_Open_TreeNode_Tail: i32 = -1;
+pub const MUIV_Listtree_Open_TreeNode_Active: i32 = -2;
+pub const MUIV_Listtree_Open_TreeNode_All: i32 = -3;
+pub const MUIV_Listtree_Close_ListNode_Root: u32 = 0;
+pub const MUIV_Listtree_Close_ListNode_Parent: i32 = -1;
+pub const MUIV_Listtree_Close_ListNode_Active: i32 = -2;
+pub const MUIV_Listtree_Close_TreeNode_Head: u32 = 0;
+pub const MUIV_Listtree_Close_TreeNode_Tail: i32 = -1;
+pub const MUIV_Listtree_Close_TreeNode_Active: i32 = -2;
+pub const MUIV_Listtree_Close_TreeNode_All: i32 = -3;
+pub const MUIV_Listtree_SetDropMark_Values_None: u32 = 0;
+pub const MUIV_Listtree_TestPos_Result_Flags_None: u32 = 0;
+pub const MUIV_Listtree_TestPos_Result_Flags_Above: u32 = 1;
+pub const MUIV_Listtree_TestPos_Result_Flags_Below: u32 = 2;
+pub const MUIV_Listtree_TestPos_Result_Flags_Onto: u32 = 3;
+pub const MUIV_Listtree_TestPos_Result_Flags_Sorted: u32 = 4;
+pub const MUIM_Listtree_FindName: u32 = 2147614780;
+pub const MUIM_Listtree_GetEntry: u32 = 2147614763;
+pub const MUIM_Listtree_GetNr: u32 = 2147614734;
+pub const MUIM_Listtree_Remove: u32 = 2147614738;
+pub const MUIM_Listtree_Insert: u32 = 2147614737;
+pub const MUIM_Listtree_Rename: u32 = 2147614732;
+pub const MUIM_Listtree_Open: u32 = 2147614750;
+pub const MUIM_Listtree_Close: u32 = 2147614751;
+pub const MUIM_Listtree_TestPos: u32 = 2147614795;
+pub const MUIM_Listtree_SetDropMark: u32 = 2147614796;
+pub const MUIC_Mailtext: &[u8; 13] = b"Mailtext.mcc\0";
+pub const MUIM_Mailtext_CopyToClip: u32 = 2153185596;
+pub const MUIA_Mailtext_IncPercent: u32 = 2153185539;
+pub const MUIA_Mailtext_Text: u32 = 2153185541;
+pub const MUIA_Mailtext_QuoteChars: u32 = 2153185543;
+pub const MUIA_Mailtext_ForbidContextMenu: u32 = 2153185590;
+pub const MUIA_Mailtext_ActionEMail: u32 = 2153185594;
+pub const MUIA_Mailtext_ActionURL: u32 = 2153185595;
+pub const MUIA_Mailtext_DisplayRaw: u32 = 2153185593;
+pub const MUIA_Mailtext_Wordwrap: u32 = 2153185597;
+pub const MUIC_NBalance: &[u8; 13] = b"NBalance.mcc\0";
+pub const MUIA_NBalance_Pointer: u32 = 2841575424;
+pub const MUIV_NBalance_Pointer_Off: u32 = 0;
+pub const MUIV_NBalance_Pointer_Standard: u32 = 1;
+pub const MUIC_NBitmap: &[u8; 12] = b"NBitmap.mcc\0";
+pub const MUIA_NBitmap_Type: u32 = 2840526848;
+pub const MUIA_NBitmap_Label: u32 = 2840526849;
+pub const MUIA_NBitmap_Button: u32 = 2840526850;
+pub const MUIA_NBitmap_Normal: u32 = 2840526851;
+pub const MUIA_NBitmap_Ghosted: u32 = 2840526852;
+pub const MUIA_NBitmap_Selected: u32 = 2840526853;
+pub const MUIA_NBitmap_Width: u32 = 2840526854;
+pub const MUIA_NBitmap_Height: u32 = 2840526855;
+pub const MUIA_NBitmap_MaxWidth: u32 = 2840526856;
+pub const MUIA_NBitmap_MaxHeight: u32 = 2840526857;
+pub const MUIA_NBitmap_CLUT: u32 = 2840526858;
+pub const MUIA_NBitmap_Alpha: u32 = 2840526859;
+pub const MUIV_NBitmap_Type_File: u32 = 0;
+pub const MUIV_NBitmap_Type_DTObject: u32 = 1;
+pub const MUIV_NBitmap_Type_CLUT8: u32 = 2;
+pub const MUIV_NBitmap_Type_RGB24: u32 = 3;
+pub const MUIV_NBitmap_Type_ARGB32: u32 = 4;
+pub const MUIC_NList: &[u8; 10] = b"NList.mcc\0";
+pub const MUIA_NList_TypeSelect: u32 = 2639331376;
+pub const MUIA_NList_Prop_DeltaFactor: u32 = 2639331377;
+pub const MUIA_NList_Horiz_DeltaFactor: u32 = 2639331378;
+pub const MUIA_NList_Horiz_First: u32 = 2639331379;
+pub const MUIA_NList_Horiz_Visible: u32 = 2639331380;
+pub const MUIA_NList_Horiz_Entries: u32 = 2639331381;
+pub const MUIA_NList_Prop_First: u32 = 2639331382;
+pub const MUIA_NList_Prop_Visible: u32 = 2639331383;
+pub const MUIA_NList_Prop_Entries: u32 = 2639331384;
+pub const MUIA_NList_TitlePen: u32 = 2639331385;
+pub const MUIA_NList_ListPen: u32 = 2639331386;
+pub const MUIA_NList_SelectPen: u32 = 2639331387;
+pub const MUIA_NList_CursorPen: u32 = 2639331388;
+pub const MUIA_NList_UnselCurPen: u32 = 2639331389;
+pub const MUIA_NList_InactivePen: u32 = 2639331521;
+pub const MUIA_NList_ListBackground: u32 = 2639331390;
+pub const MUIA_NList_TitleBackground: u32 = 2639331391;
+pub const MUIA_NList_SelectBackground: u32 = 2639331392;
+pub const MUIA_NList_CursorBackground: u32 = 2639331393;
+pub const MUIA_NList_UnselCurBackground: u32 = 2639331394;
+pub const MUIA_NList_InactiveBackground: u32 = 2639331522;
+pub const MUIA_NList_MultiClick: u32 = 2639331395;
+pub const MUIA_NList_DefaultObjectOnClick: u32 = 2639331396;
+pub const MUIA_NList_ActiveObjectOnClick: u32 = 2639331523;
+pub const MUIA_NList_ClickColumn: u32 = 2639331397;
+pub const MUIA_NList_DefClickColumn: u32 = 2639331398;
+pub const MUIA_NList_DoubleClick: u32 = 2639331399;
+pub const MUIA_NList_DragType: u32 = 2639331400;
+pub const MUIA_NList_Input: u32 = 2639331401;
+pub const MUIA_NList_MultiSelect: u32 = 2639331402;
+pub const MUIA_NList_SelectChange: u32 = 2639331403;
+pub const MUIA_NList_Active: u32 = 2639331404;
+pub const MUIA_NList_AdjustHeight: u32 = 2639331405;
+pub const MUIA_NList_AdjustWidth: u32 = 2639331406;
+pub const MUIA_NList_AutoVisible: u32 = 2639331407;
+pub const MUIA_NList_CompareHook: u32 = 2639331408;
+pub const MUIA_NList_ConstructHook: u32 = 2639331409;
+pub const MUIA_NList_DestructHook: u32 = 2639331410;
+pub const MUIA_NList_DisplayHook: u32 = 2639331411;
+pub const MUIA_NList_DragSortable: u32 = 2639331412;
+pub const MUIA_NList_DropMark: u32 = 2639331413;
+pub const MUIA_NList_Entries: u32 = 2639331414;
+pub const MUIA_NList_First: u32 = 2639331415;
+pub const MUIA_NList_Format: u32 = 2639331416;
+pub const MUIA_NList_InsertPosition: u32 = 2639331417;
+pub const MUIA_NList_MinLineHeight: u32 = 2639331418;
+pub const MUIA_NList_MultiTestHook: u32 = 2639331419;
+pub const MUIA_NList_Pool: u32 = 2639331420;
+pub const MUIA_NList_PoolPuddleSize: u32 = 2639331421;
+pub const MUIA_NList_PoolThreshSize: u32 = 2639331422;
+pub const MUIA_NList_Quiet: u32 = 2639331423;
+pub const MUIA_NList_ShowDropMarks: u32 = 2639331424;
+pub const MUIA_NList_SourceArray: u32 = 2639331425;
+pub const MUIA_NList_Title: u32 = 2639331426;
+pub const MUIA_NList_Visible: u32 = 2639331427;
+pub const MUIA_NList_CopyEntryToClipHook: u32 = 2639331428;
+pub const MUIA_NList_KeepActive: u32 = 2639331429;
+pub const MUIA_NList_MakeActive: u32 = 2639331430;
+pub const MUIA_NList_SourceString: u32 = 2639331431;
+pub const MUIA_NList_CopyColumnToClipHook: u32 = 2639331432;
+pub const MUIA_NList_ListCompatibility: u32 = 2639331433;
+pub const MUIA_NList_AutoCopyToClip: u32 = 2639331434;
+pub const MUIA_NList_TabSize: u32 = 2639331435;
+pub const MUIA_NList_SkipChars: u32 = 2639331436;
+pub const MUIA_NList_DisplayRecall: u32 = 2639331437;
+pub const MUIA_NList_PrivateData: u32 = 2639331438;
+pub const MUIA_NList_EntryValueDependent: u32 = 2639331439;
+pub const MUIA_NList_IgnoreSpecialChars: u32 = 2639331440;
+pub const MUIA_NList_StackCheck: u32 = 2639331479;
+pub const MUIA_NList_WordSelectChars: u32 = 2639331480;
+pub const MUIA_NList_EntryClick: u32 = 2639331481;
+pub const MUIA_NList_DragColOnly: u32 = 2639331482;
+pub const MUIA_NList_TitleClick: u32 = 2639331483;
+pub const MUIA_NList_DropType: u32 = 2639331484;
+pub const MUIA_NList_ForcePen: u32 = 2639331485;
+pub const MUIA_NList_SourceInsert: u32 = 2639331486;
+pub const MUIA_NList_TitleSeparator: u32 = 2639331487;
+pub const MUIA_NList_AutoClip: u32 = 2639331520;
+pub const MUIA_NList_SortType2: u32 = 2639331565;
+pub const MUIA_NList_TitleClick2: u32 = 2639331566;
+pub const MUIA_NList_TitleMark2: u32 = 2639331567;
+pub const MUIA_NList_MultiClickAlone: u32 = 2639331568;
+pub const MUIA_NList_TitleMark: u32 = 2639331569;
+pub const MUIA_NList_DragSortInsert: u32 = 2639331570;
+pub const MUIA_NList_MinColSortable: u32 = 2639331571;
+pub const MUIA_NList_Imports: u32 = 2639331572;
+pub const MUIA_NList_Exports: u32 = 2639331573;
+pub const MUIA_NList_Columns: u32 = 2639331574;
+pub const MUIA_NList_LineHeight: u32 = 2639331575;
+pub const MUIA_NList_ButtonClick: u32 = 2639331576;
+pub const MUIA_NList_CopyEntryToClipHook2: u32 = 2639331577;
+pub const MUIA_NList_CopyColumnToClipHook2: u32 = 2639331578;
+pub const MUIA_NList_CompareHook2: u32 = 2639331579;
+pub const MUIA_NList_ConstructHook2: u32 = 2639331580;
+pub const MUIA_NList_DestructHook2: u32 = 2639331581;
+pub const MUIA_NList_DisplayHook2: u32 = 2639331582;
+pub const MUIA_NList_SortType: u32 = 2639331583;
+pub const MUIA_NList_KeyUpFocus: u32 = 2639331524;
+pub const MUIA_NList_KeyDownFocus: u32 = 2639331525;
+pub const MUIA_NList_KeyLeftFocus: u32 = 2639331526;
+pub const MUIA_NList_KeyRightFocus: u32 = 2639331527;
+pub const MUIA_NLIMG_EntryCurrent: u32 = 2639331415;
+pub const MUIA_NLIMG_EntryHeight: u32 = 2639331427;
+pub const MUIA_NList_VertDeltaFactor: u32 = 2639331377;
+pub const MUIA_NList_HorizDeltaFactor: u32 = 2639331378;
+pub const MUIV_NList_TypeSelect_Line: u32 = 0;
+pub const MUIV_NList_TypeSelect_Char: u32 = 1;
+pub const MUIV_NList_Font: i32 = -20;
+pub const MUIV_NList_Font_Little: i32 = -21;
+pub const MUIV_NList_Font_Fixed: i32 = -22;
+pub const MUIV_NList_ConstructHook_String: i32 = -1;
+pub const MUIV_NList_DestructHook_String: i32 = -1;
+pub const MUIV_NList_Active_Off: i32 = -1;
+pub const MUIV_NList_Active_Top: i32 = -2;
+pub const MUIV_NList_Active_Bottom: i32 = -3;
+pub const MUIV_NList_Active_Up: i32 = -4;
+pub const MUIV_NList_Active_Down: i32 = -5;
+pub const MUIV_NList_Active_PageUp: i32 = -6;
+pub const MUIV_NList_Active_PageDown: i32 = -7;
+pub const MUIV_NList_First_Top: i32 = -2;
+pub const MUIV_NList_First_Bottom: i32 = -3;
+pub const MUIV_NList_First_Up: i32 = -4;
+pub const MUIV_NList_First_Down: i32 = -5;
+pub const MUIV_NList_First_PageUp: i32 = -6;
+pub const MUIV_NList_First_PageDown: i32 = -7;
+pub const MUIV_NList_First_Up2: i32 = -8;
+pub const MUIV_NList_First_Down2: i32 = -9;
+pub const MUIV_NList_First_Up4: i32 = -10;
+pub const MUIV_NList_First_Down4: i32 = -11;
+pub const MUIV_NList_Horiz_First_Start: i32 = -2;
+pub const MUIV_NList_Horiz_First_End: i32 = -3;
+pub const MUIV_NList_Horiz_First_Left: i32 = -4;
+pub const MUIV_NList_Horiz_First_Right: i32 = -5;
+pub const MUIV_NList_Horiz_First_PageLeft: i32 = -6;
+pub const MUIV_NList_Horiz_First_PageRight: i32 = -7;
+pub const MUIV_NList_Horiz_First_Left2: i32 = -8;
+pub const MUIV_NList_Horiz_First_Right2: i32 = -9;
+pub const MUIV_NList_Horiz_First_Left4: i32 = -10;
+pub const MUIV_NList_Horiz_First_Right4: i32 = -11;
+pub const MUIV_NList_MultiSelect_None: u32 = 0;
+pub const MUIV_NList_MultiSelect_Default: u32 = 1;
+pub const MUIV_NList_MultiSelect_Shifted: u32 = 2;
+pub const MUIV_NList_MultiSelect_Always: u32 = 3;
+pub const MUIV_NList_Insert_Top: u32 = 0;
+pub const MUIV_NList_Insert_Active: i32 = -1;
+pub const MUIV_NList_Insert_Sorted: i32 = -2;
+pub const MUIV_NList_Insert_Bottom: i32 = -3;
+pub const MUIV_NList_Insert_Flag_Raw: u32 = 1;
+pub const MUIV_NList_Remove_First: u32 = 0;
+pub const MUIV_NList_Remove_Active: i32 = -1;
+pub const MUIV_NList_Remove_Last: i32 = -2;
+pub const MUIV_NList_Remove_Selected: i32 = -3;
+pub const MUIV_NList_Select_Off: u32 = 0;
+pub const MUIV_NList_Select_On: u32 = 1;
+pub const MUIV_NList_Select_Toggle: u32 = 2;
+pub const MUIV_NList_Select_Ask: u32 = 3;
+pub const MUIV_NList_GetEntry_Active: i32 = -1;
+pub const MUIV_NList_GetEntryInfo_Line: i32 = -2;
+pub const MUIV_NList_Select_Active: i32 = -1;
+pub const MUIV_NList_Select_All: i32 = -2;
+pub const MUIV_NList_Redraw_Active: i32 = -1;
+pub const MUIV_NList_Redraw_All: i32 = -2;
+pub const MUIV_NList_Redraw_Title: i32 = -3;
+pub const MUIV_NList_Redraw_Selected: i32 = -4;
+pub const MUIV_NList_Redraw_VisibleCols: i32 = -5;
+pub const MUIV_NList_Move_Top: u32 = 0;
+pub const MUIV_NList_Move_Active: i32 = -1;
+pub const MUIV_NList_Move_Bottom: i32 = -2;
+pub const MUIV_NList_Move_Next: i32 = -3;
+pub const MUIV_NList_Move_Previous: i32 = -4;
+pub const MUIV_NList_Move_Selected: i32 = -5;
+pub const MUIV_NList_Exchange_Top: u32 = 0;
+pub const MUIV_NList_Exchange_Active: i32 = -1;
+pub const MUIV_NList_Exchange_Bottom: i32 = -2;
+pub const MUIV_NList_Exchange_Next: i32 = -3;
+pub const MUIV_NList_Exchange_Previous: i32 = -4;
+pub const MUIV_NList_Jump_Top: u32 = 0;
+pub const MUIV_NList_Jump_Active: i32 = -1;
+pub const MUIV_NList_Jump_Bottom: i32 = -2;
+pub const MUIV_NList_Jump_Down: i32 = -3;
+pub const MUIV_NList_Jump_Up: i32 = -4;
+pub const MUIV_NList_Jump_Active_Center: i32 = -5;
+pub const MUIV_NList_NextSelected_Start: i32 = -1;
+pub const MUIV_NList_NextSelected_End: i32 = -1;
+pub const MUIV_NList_PrevSelected_Start: i32 = -1;
+pub const MUIV_NList_PrevSelected_End: i32 = -1;
+pub const MUIV_NList_DragType_None: u32 = 0;
+pub const MUIV_NList_DragType_Default: u32 = 1;
+pub const MUIV_NList_DragType_Immediate: u32 = 2;
+pub const MUIV_NList_DragType_Borders: u32 = 3;
+pub const MUIV_NList_DragType_Qualifier: u32 = 4;
+pub const MUIV_NList_CopyToClip_Active: i32 = -1;
+pub const MUIV_NList_CopyToClip_Selected: i32 = -2;
+pub const MUIV_NList_CopyToClip_All: i32 = -3;
+pub const MUIV_NList_CopyToClip_Entries: i32 = -4;
+pub const MUIV_NList_CopyToClip_Entry: i32 = -5;
+pub const MUIV_NList_CopyToClip_Strings: i32 = -6;
+pub const MUIV_NList_CopyToClip_String: i32 = -7;
+pub const MUIV_NList_CopyTo_Active: i32 = -1;
+pub const MUIV_NList_CopyTo_Selected: i32 = -2;
+pub const MUIV_NList_CopyTo_All: i32 = -3;
+pub const MUIV_NList_CopyTo_Entries: i32 = -4;
+pub const MUIV_NList_CopyTo_Entry: i32 = -5;
+pub const MUIV_NLCT_Success: u32 = 0;
+pub const MUIV_NLCT_OpenErr: u32 = 1;
+pub const MUIV_NLCT_WriteErr: u32 = 2;
+pub const MUIV_NLCT_Failed: u32 = 3;
+pub const MUIV_NList_ForcePen_On: u32 = 1;
+pub const MUIV_NList_ForcePen_Off: u32 = 0;
+pub const MUIV_NList_ForcePen_Default: i32 = -1;
+pub const MUIV_NList_DropType_Mask: u32 = 255;
+pub const MUIV_NList_DropType_None: u32 = 0;
+pub const MUIV_NList_DropType_Above: u32 = 1;
+pub const MUIV_NList_DropType_Below: u32 = 2;
+pub const MUIV_NList_DropType_Onto: u32 = 3;
+pub const MUIV_NList_DoMethod_Active: i32 = -1;
+pub const MUIV_NList_DoMethod_Selected: i32 = -2;
+pub const MUIV_NList_DoMethod_All: i32 = -3;
+pub const MUIV_NList_DoMethod_Entry: i32 = -1;
+pub const MUIV_NList_DoMethod_Self: i32 = -2;
+pub const MUIV_NList_DoMethod_App: i32 = -3;
+pub const MUIV_NList_EntryValue: u32 = 1233728049;
+pub const MUIV_NList_EntryPosValue: u32 = 1233728051;
+pub const MUIV_NList_SelfValue: u32 = 1233728053;
+pub const MUIV_NList_AppValue: u32 = 1233728055;
+pub const MUIV_NList_ColWidth_All: i32 = -1;
+pub const MUIV_NList_ColWidth_Default: i32 = -1;
+pub const MUIV_NList_ColWidth_Get: i32 = -2;
+pub const MUIV_NList_ContextMenu_Default: u32 = 2639331377;
+pub const MUIV_NList_ContextMenu_TopOnly: u32 = 2639331379;
+pub const MUIV_NList_ContextMenu_BarOnly: u32 = 2639331381;
+pub const MUIV_NList_ContextMenu_Bar_Top: u32 = 2639331383;
+pub const MUIV_NList_ContextMenu_Always: u32 = 2639331385;
+pub const MUIV_NList_ContextMenu_Never: u32 = 2639331387;
+pub const MUIV_NList_Menu_DefWidth_This: u32 = 2639331389;
+pub const MUIV_NList_Menu_DefWidth_All: u32 = 2639331391;
+pub const MUIV_NList_Menu_DefOrder_This: u32 = 2639331393;
+pub const MUIV_NList_Menu_DefOrder_All: u32 = 2639331395;
+pub const MUIV_NList_Menu_Default_This: u32 = 2639331389;
+pub const MUIV_NList_Menu_Default_All: u32 = 2639331391;
+pub const MUIV_NList_SortType_None: u32 = 4026531840;
+pub const MUIV_NList_SortTypeAdd_None: u32 = 0;
+pub const MUIV_NList_SortTypeAdd_2Values: u32 = 2147483648;
+pub const MUIV_NList_SortTypeAdd_4Values: u32 = 1073741824;
+pub const MUIV_NList_SortTypeAdd_Mask: u32 = 3221225472;
+pub const MUIV_NList_SortTypeValue_Mask: u32 = 1073741823;
+pub const MUIV_NList_Sort3_SortType_Both: u32 = 0;
+pub const MUIV_NList_Sort3_SortType_1: u32 = 1;
+pub const MUIV_NList_Sort3_SortType_2: u32 = 2;
+pub const MUIV_NList_Quiet_None: u32 = 0;
+pub const MUIV_NList_Quiet_Full: i32 = -1;
+pub const MUIV_NList_Quiet_Visual: i32 = -2;
+pub const MUIV_NList_Imports_Active: u32 = 1;
+pub const MUIV_NList_Imports_Selected: u32 = 2;
+pub const MUIV_NList_Imports_First: u32 = 4;
+pub const MUIV_NList_Imports_ColWidth: u32 = 8;
+pub const MUIV_NList_Imports_ColOrder: u32 = 16;
+pub const MUIV_NList_Imports_TitleMark: u32 = 128;
+pub const MUIV_NList_Imports_Cols: u32 = 248;
+pub const MUIV_NList_Imports_All: u32 = 65535;
+pub const MUIV_NList_Exports_Active: u32 = 1;
+pub const MUIV_NList_Exports_Selected: u32 = 2;
+pub const MUIV_NList_Exports_First: u32 = 4;
+pub const MUIV_NList_Exports_ColWidth: u32 = 8;
+pub const MUIV_NList_Exports_ColOrder: u32 = 16;
+pub const MUIV_NList_Exports_TitleMark: u32 = 128;
+pub const MUIV_NList_Exports_Cols: u32 = 248;
+pub const MUIV_NList_Exports_All: u32 = 65535;
+pub const MUIV_NList_TitleMark_ColMask: u32 = 255;
+pub const MUIV_NList_TitleMark_TypeMask: u32 = 4026531840;
+pub const MUIV_NList_TitleMark_None: u32 = 4026531840;
+pub const MUIV_NList_TitleMark_Down: u32 = 0;
+pub const MUIV_NList_TitleMark_Up: u32 = 2147483648;
+pub const MUIV_NList_TitleMark_Box: u32 = 1073741824;
+pub const MUIV_NList_TitleMark_Circle: u32 = 3221225472;
+pub const MUIV_NList_TitleMark2_ColMask: u32 = 255;
+pub const MUIV_NList_TitleMark2_TypeMask: u32 = 4026531840;
+pub const MUIV_NList_TitleMark2_None: u32 = 4026531840;
+pub const MUIV_NList_TitleMark2_Down: u32 = 0;
+pub const MUIV_NList_TitleMark2_Up: u32 = 2147483648;
+pub const MUIV_NList_TitleMark2_Box: u32 = 1073741824;
+pub const MUIV_NList_TitleMark2_Circle: u32 = 3221225472;
+pub const MUIV_NList_SetColumnCol_Default: i32 = -1;
+pub const MUIV_NList_GetPos_Start: i32 = -1;
+pub const MUIV_NList_GetPos_End: i32 = -1;
+pub const MUIV_NList_UseImage_All: i32 = -1;
+pub const MUIV_NList_SetActive_Entry: u32 = 1;
+pub const MUIV_NList_SetActive_Jump_Center: u32 = 2;
+pub const MUI_NLPR_ABOVE: u32 = 1;
+pub const MUI_NLPR_BELOW: u32 = 2;
+pub const MUI_NLPR_LEFT: u32 = 4;
+pub const MUI_NLPR_RIGHT: u32 = 8;
+pub const MUI_NLPR_BAR: u32 = 16;
+pub const MUI_NLPR_TITLE: u32 = 32;
+pub const MUI_NLPR_ONTOP: u32 = 64;
+pub const MUIM_NList_Clear: u32 = 2639331440;
+pub const MUIM_NList_CreateImage: u32 = 2639331441;
+pub const MUIM_NList_DeleteImage: u32 = 2639331442;
+pub const MUIM_NList_Exchange: u32 = 2639331443;
+pub const MUIM_NList_GetEntry: u32 = 2639331444;
+pub const MUIM_NList_Insert: u32 = 2639331445;
+pub const MUIM_NList_InsertSingle: u32 = 2639331446;
+pub const MUIM_NList_Jump: u32 = 2639331447;
+pub const MUIM_NList_Move: u32 = 2639331448;
+pub const MUIM_NList_NextSelected: u32 = 2639331449;
+pub const MUIM_NList_Redraw: u32 = 2639331450;
+pub const MUIM_NList_Remove: u32 = 2639331451;
+pub const MUIM_NList_Select: u32 = 2639331452;
+pub const MUIM_NList_Sort: u32 = 2639331453;
+pub const MUIM_NList_TestPos: u32 = 2639331454;
+pub const MUIM_NList_CopyToClip: u32 = 2639331455;
+pub const MUIM_NList_UseImage: u32 = 2639331456;
+pub const MUIM_NList_ReplaceSingle: u32 = 2639331457;
+pub const MUIM_NList_InsertWrap: u32 = 2639331458;
+pub const MUIM_NList_InsertSingleWrap: u32 = 2639331459;
+pub const MUIM_NList_GetEntryInfo: u32 = 2639331460;
+pub const MUIM_NList_QueryBeginning: u32 = 2639331461;
+pub const MUIM_NList_GetSelectInfo: u32 = 2639331462;
+pub const MUIM_NList_CopyTo: u32 = 2639331463;
+pub const MUIM_NList_DropType: u32 = 2639331464;
+pub const MUIM_NList_DropDraw: u32 = 2639331465;
+pub const MUIM_NList_RedrawEntry: u32 = 2639331466;
+pub const MUIM_NList_DoMethod: u32 = 2639331467;
+pub const MUIM_NList_ColWidth: u32 = 2639331468;
+pub const MUIM_NList_ContextMenuBuild: u32 = 2639331469;
+pub const MUIM_NList_DropEntryDrawErase: u32 = 2639331470;
+pub const MUIM_NList_ColToColumn: u32 = 2639331471;
+pub const MUIM_NList_ColumnToCol: u32 = 2639331473;
+pub const MUIM_NList_Sort2: u32 = 2639331474;
+pub const MUIM_NList_PrevSelected: u32 = 2639331475;
+pub const MUIM_NList_SetColumnCol: u32 = 2639331476;
+pub const MUIM_NList_Sort3: u32 = 2639331477;
+pub const MUIM_NList_GetPos: u32 = 2639331478;
+pub const MUIM_NList_SelectChange: u32 = 2639331488;
+pub const MUIM_NList_Construct: u32 = 2639331489;
+pub const MUIM_NList_Destruct: u32 = 2639331490;
+pub const MUIM_NList_Compare: u32 = 2639331491;
+pub const MUIM_NList_Display: u32 = 2639331492;
+pub const MUIM_NList_GoActive: u32 = 2639331493;
+pub const MUIM_NList_GoInactive: u32 = 2639331494;
+pub const MUIM_NList_SetActive: u32 = 2639331495;
+pub const MUIC_NListview: &[u8; 14] = b"NListview.mcc\0";
+pub const MUIA_NListview_NList: u32 = 2639331360;
+pub const MUIA_NListview_Vert_ScrollBar: u32 = 2639331361;
+pub const MUIA_NListview_Horiz_ScrollBar: u32 = 2639331362;
+pub const MUIA_NListview_VSB_Width: u32 = 2639331363;
+pub const MUIA_NListview_HSB_Height: u32 = 2639331364;
+pub const MUIM_NListview_QueryBeginning: u32 = 2639331461;
+pub const MUIM_NListview_SetScrollers: u32 = 2639331496;
+pub const MUIV_NListview_VSB_Always: u32 = 1;
+pub const MUIV_NListview_VSB_Auto: u32 = 2;
+pub const MUIV_NListview_VSB_FullAuto: u32 = 3;
+pub const MUIV_NListview_VSB_None: u32 = 4;
+pub const MUIV_NListview_VSB_Default: u32 = 5;
+pub const MUIV_NListview_VSB_Left: u32 = 6;
+pub const MUIV_NListview_HSB_Always: u32 = 1;
+pub const MUIV_NListview_HSB_Auto: u32 = 2;
+pub const MUIV_NListview_HSB_FullAuto: u32 = 3;
+pub const MUIV_NListview_HSB_None: u32 = 4;
+pub const MUIV_NListview_HSB_Default: u32 = 5;
+pub const MUIV_NListview_VSB_On: u32 = 48;
+pub const MUIV_NListview_VSB_Off: u32 = 16;
+pub const MUIV_NListview_HSB_On: u32 = 768;
+pub const MUIV_NListview_HSB_Off: u32 = 256;
+pub const MUIC_NFloattext: &[u8; 15] = b"NFloattext.mcc\0";
+pub const MUIA_NFloattext_Text: u32 = 2639331489;
+pub const MUIA_NFloattext_SkipChars: u32 = 2639331490;
+pub const MUIA_NFloattext_TabSize: u32 = 2639331491;
+pub const MUIA_NFloattext_Justify: u32 = 2639331492;
+pub const MUIA_NFloattext_Align: u32 = 2639331493;
+pub const MUIM_NFloattext_GetEntry: u32 = 2639331503;
+pub const MUIC_NListtree: &[u8; 14] = b"NListtree.mcc\0";
+pub const MUIA_NListtree_Active: u32 = 4274524673;
+pub const MUIA_NListtree_ActiveList: u32 = 4274524674;
+pub const MUIA_NListtree_CloseHook: u32 = 4274524675;
+pub const MUIA_NListtree_ConstructHook: u32 = 4274524676;
+pub const MUIA_NListtree_DestructHook: u32 = 4274524677;
+pub const MUIA_NListtree_DisplayHook: u32 = 4274524678;
+pub const MUIA_NListtree_DoubleClick: u32 = 4274524679;
+pub const MUIA_NListtree_DragDropSort: u32 = 4274524680;
+pub const MUIA_NListtree_DupNodeName: u32 = 4274524681;
+pub const MUIA_NListtree_EmptyNodes: u32 = 4274524682;
+pub const MUIA_NListtree_Format: u32 = 4274524683;
+pub const MUIA_NListtree_OpenHook: u32 = 4274524684;
+pub const MUIA_NListtree_Quiet: u32 = 4274524685;
+pub const MUIA_NListtree_CompareHook: u32 = 4274524686;
+pub const MUIA_NListtree_Title: u32 = 4274524687;
+pub const MUIA_NListtree_TreeColumn: u32 = 4274524688;
+pub const MUIA_NListtree_AutoVisible: u32 = 4274524689;
+pub const MUIA_NListtree_FindNameHook: u32 = 4274524690;
+pub const MUIA_NListtree_MultiSelect: u32 = 4274524691;
+pub const MUIA_NListtree_MultiTestHook: u32 = 4274524692;
+pub const MUIA_NListtree_CopyToClipHook: u32 = 4274524695;
+pub const MUIA_NListtree_DropType: u32 = 4274524696;
+pub const MUIA_NListtree_DropTarget: u32 = 4274524697;
+pub const MUIA_NListtree_DropTargetPos: u32 = 4274524698;
+pub const MUIA_NListtree_FindUserDataHook: u32 = 4274524699;
+pub const MUIA_NListtree_ShowTree: u32 = 4274524700;
+pub const MUIA_NListtree_SelectChange: u32 = 4274524701;
+pub const MUIV_NListtree_Active_Off: u32 = 0;
+pub const MUIV_NListtree_Active_Parent: i32 = -2;
+pub const MUIV_NListtree_Active_First: i32 = -3;
+pub const MUIV_NListtree_Active_FirstVisible: i32 = -4;
+pub const MUIV_NListtree_Active_LastVisible: i32 = -5;
+pub const MUIV_NListtree_ActiveList_Off: u32 = 0;
+pub const MUIV_NListtree_AutoVisible_Off: u32 = 0;
+pub const MUIV_NListtree_AutoVisible_Normal: u32 = 1;
+pub const MUIV_NListtree_AutoVisible_FirstOpen: u32 = 2;
+pub const MUIV_NListtree_AutoVisible_Expand: u32 = 3;
+pub const MUIV_NListtree_CompareHook_Head: u32 = 0;
+pub const MUIV_NListtree_CompareHook_Tail: i32 = -1;
+pub const MUIV_NListtree_CompareHook_LeavesTop: i32 = -2;
+pub const MUIV_NListtree_CompareHook_LeavesMixed: i32 = -3;
+pub const MUIV_NListtree_CompareHook_LeavesBottom: i32 = -4;
+pub const MUIV_NListtree_ConstructHook_String: i32 = -1;
+pub const MUIV_NListtree_ConstructHook_Flag_AutoCreate: u32 = 32768;
+pub const MUIV_NListtree_CopyToClipHook_Default: u32 = 0;
+pub const MUIV_NListtree_DestructHook_String: i32 = -1;
+pub const MUIV_NListtree_DisplayHook_Default: i32 = -1;
+pub const MUIV_NListtree_DoubleClick_Off: i32 = -1;
+pub const MUIV_NListtree_DoubleClick_All: i32 = -2;
+pub const MUIV_NListtree_DoubleClick_Tree: i32 = -3;
+pub const MUIV_NListtree_DoubleClick_NoTrigger: i32 = -4;
+pub const MUIV_NListtree_DropType_None: u32 = 0;
+pub const MUIV_NListtree_DropType_Above: u32 = 1;
+pub const MUIV_NListtree_DropType_Below: u32 = 2;
+pub const MUIV_NListtree_DropType_Onto: u32 = 3;
+pub const MUIV_NListtree_DropType_Sorted: u32 = 4;
+pub const MUIV_NListtree_FindNameHook_CaseSensitive: u32 = 0;
+pub const MUIV_NListtree_FindNameHook_CaseInsensitive: i32 = -1;
+pub const MUIV_NListtree_FindNameHook_Part: i32 = -2;
+pub const MUIV_NListtree_FindNameHook_PartCaseInsensitive: i32 = -3;
+pub const MUIV_NListtree_FindNameHook_PointerCompare: i32 = -4;
+pub const MUIV_NListtree_FindUserDataHook_CaseSensitive: u32 = 0;
+pub const MUIV_NListtree_FindUserDataHook_CaseInsensitive: i32 = -1;
+pub const MUIV_NListtree_FindUserDataHook_Part: i32 = -2;
+pub const MUIV_NListtree_FindUserDataHook_PartCaseInsensitive: i32 = -3;
+pub const MUIV_NListtree_FindUserDataHook_PointerCompare: i32 = -4;
+pub const MUIV_NListtree_MultiSelect_None: u32 = 0;
+pub const MUIV_NListtree_MultiSelect_Default: u32 = 1;
+pub const MUIV_NListtree_MultiSelect_Shifted: u32 = 2;
+pub const MUIV_NListtree_MultiSelect_Always: u32 = 3;
+pub const MUIV_NListtree_ShowTree_Toggle: i32 = -1;
+pub const MUIM_NListtree_Open: u32 = 4274524417;
+pub const MUIM_NListtree_Close: u32 = 4274524418;
+pub const MUIM_NListtree_Insert: u32 = 4274524419;
+pub const MUIM_NListtree_Remove: u32 = 4274524420;
+pub const MUIM_NListtree_Exchange: u32 = 4274524421;
+pub const MUIM_NListtree_Move: u32 = 4274524422;
+pub const MUIM_NListtree_Rename: u32 = 4274524423;
+pub const MUIM_NListtree_FindName: u32 = 4274524424;
+pub const MUIM_NListtree_GetEntry: u32 = 4274524425;
+pub const MUIM_NListtree_GetNr: u32 = 4274524426;
+pub const MUIM_NListtree_Sort: u32 = 4274524427;
+pub const MUIM_NListtree_TestPos: u32 = 4274524428;
+pub const MUIM_NListtree_Redraw: u32 = 4274524429;
+pub const MUIM_NListtree_NextSelected: u32 = 4274524432;
+pub const MUIM_NListtree_MultiTest: u32 = 4274524433;
+pub const MUIM_NListtree_Select: u32 = 4274524434;
+pub const MUIM_NListtree_Copy: u32 = 4274524435;
+pub const MUIM_NListtree_InsertStruct: u32 = 4274524436;
+pub const MUIM_NListtree_Active: u32 = 4274524437;
+pub const MUIM_NListtree_DoubleClick: u32 = 4274524438;
+pub const MUIM_NListtree_PrevSelected: u32 = 4274524440;
+pub const MUIM_NListtree_CopyToClip: u32 = 4274524441;
+pub const MUIM_NListtree_FindUserData: u32 = 4274524442;
+pub const MUIM_NListtree_Clear: u32 = 4274524443;
+pub const MUIM_NListtree_DropType: u32 = 4274524446;
+pub const MUIM_NListtree_DropDraw: u32 = 4274524447;
+pub const MUIM_NListtree_Construct: u32 = 4274524448;
+pub const MUIM_NListtree_Destruct: u32 = 4274524449;
+pub const MUIM_NListtree_Display: u32 = 4274524450;
+pub const MUIM_NListtree_Compare: u32 = 4274524451;
+pub const MUIV_NListtree_Close_ListNode_Root: u32 = 0;
+pub const MUIV_NListtree_Close_ListNode_Parent: i32 = -1;
+pub const MUIV_NListtree_Close_ListNode_Active: i32 = -2;
+pub const MUIV_NListtree_Close_TreeNode_Head: u32 = 0;
+pub const MUIV_NListtree_Close_TreeNode_Tail: i32 = -1;
+pub const MUIV_NListtree_Close_TreeNode_Active: i32 = -2;
+pub const MUIV_NListtree_Close_TreeNode_All: i32 = -3;
+pub const MUIV_NListtree_Exchange_ListNode1_Root: u32 = 0;
+pub const MUIV_NListtree_Exchange_ListNode1_Active: i32 = -2;
+pub const MUIV_NListtree_Exchange_TreeNode1_Head: u32 = 0;
+pub const MUIV_NListtree_Exchange_TreeNode1_Tail: i32 = -1;
+pub const MUIV_NListtree_Exchange_TreeNode1_Active: i32 = -2;
+pub const MUIV_NListtree_Exchange_ListNode2_Root: u32 = 0;
+pub const MUIV_NListtree_Exchange_ListNode2_Active: i32 = -2;
+pub const MUIV_NListtree_Exchange_TreeNode2_Head: u32 = 0;
+pub const MUIV_NListtree_Exchange_TreeNode2_Tail: i32 = -1;
+pub const MUIV_NListtree_Exchange_TreeNode2_Active: i32 = -2;
+pub const MUIV_NListtree_Exchange_TreeNode2_Up: i32 = -5;
+pub const MUIV_NListtree_Exchange_TreeNode2_Down: i32 = -6;
+pub const MUIV_NListtree_FindName_ListNode_Root: u32 = 0;
+pub const MUIV_NListtree_FindName_ListNode_Active: i32 = -2;
+pub const MUIV_NListtree_FindName_Flag_SameLevel: u32 = 32768;
+pub const MUIV_NListtree_FindName_Flag_Visible: u32 = 16384;
+pub const MUIV_NListtree_FindName_Flag_Activate: u32 = 8192;
+pub const MUIV_NListtree_FindName_Flag_Selected: u32 = 2048;
+pub const MUIV_NListtree_FindName_Flag_StartNode: u32 = 1024;
+pub const MUIV_NListtree_FindName_Flag_Reverse: u32 = 512;
+pub const MUIV_NListtree_FindUserData_ListNode_Root: u32 = 0;
+pub const MUIV_NListtree_FindUserData_ListNode_Active: i32 = -2;
+pub const MUIV_NListtree_FindUserData_Flag_SameLevel: u32 = 32768;
+pub const MUIV_NListtree_FindUserData_Flag_Visible: u32 = 16384;
+pub const MUIV_NListtree_FindUserData_Flag_Activate: u32 = 8192;
+pub const MUIV_NListtree_FindUserData_Flag_Selected: u32 = 2048;
+pub const MUIV_NListtree_FindUserData_Flag_StartNode: u32 = 1024;
+pub const MUIV_NListtree_FindUserData_Flag_Reverse: u32 = 512;
+pub const MUIV_NListtree_GetEntry_ListNode_Root: u32 = 0;
+pub const MUIV_NListtree_GetEntry_ListNode_Active: i32 = -2;
+pub const MUIV_NListtree_GetEntry_TreeNode_Active: i32 = -3;
+pub const MUIV_NListtree_GetEntry_Position_Head: u32 = 0;
+pub const MUIV_NListtree_GetEntry_Position_Tail: i32 = -1;
+pub const MUIV_NListtree_GetEntry_Position_Active: i32 = -2;
+pub const MUIV_NListtree_GetEntry_Position_Next: i32 = -3;
+pub const MUIV_NListtree_GetEntry_Position_Previous: i32 = -4;
+pub const MUIV_NListtree_GetEntry_Position_Parent: i32 = -5;
+pub const MUIV_NListtree_GetEntry_Flag_SameLevel: u32 = 32768;
+pub const MUIV_NListtree_GetEntry_Flag_Visible: u32 = 16384;
+pub const MUIV_NListtree_GetNr_TreeNode_Active: i32 = -2;
+pub const MUIV_NListtree_GetNr_Flag_CountAll: u32 = 32768;
+pub const MUIV_NListtree_GetNr_Flag_CountLevel: u32 = 16384;
+pub const MUIV_NListtree_GetNr_Flag_CountList: u32 = 8192;
+pub const MUIV_NListtree_GetNr_Flag_ListEmpty: u32 = 4096;
+pub const MUIV_NListtree_GetNr_Flag_Visible: u32 = 2048;
+pub const MUIV_NListtree_Insert_ListNode_Root: u32 = 0;
+pub const MUIV_NListtree_Insert_ListNode_Active: i32 = -2;
+pub const MUIV_NListtree_Insert_ListNode_LastInserted: i32 = -3;
+pub const MUIV_NListtree_Insert_ListNode_ActiveFallback: i32 = -4;
+pub const MUIV_NListtree_Insert_PrevNode_Head: u32 = 0;
+pub const MUIV_NListtree_Insert_PrevNode_Tail: i32 = -1;
+pub const MUIV_NListtree_Insert_PrevNode_Active: i32 = -2;
+pub const MUIV_NListtree_Insert_PrevNode_Sorted: i32 = -4;
+pub const MUIV_NListtree_Insert_Flag_Active: u32 = 8192;
+pub const MUIV_NListtree_Insert_Flag_NextNode: u32 = 4096;
+pub const MUIV_NListtree_Move_OldListNode_Root: u32 = 0;
+pub const MUIV_NListtree_Move_OldListNode_Active: i32 = -2;
+pub const MUIV_NListtree_Move_OldTreeNode_Head: u32 = 0;
+pub const MUIV_NListtree_Move_OldTreeNode_Tail: i32 = -1;
+pub const MUIV_NListtree_Move_OldTreeNode_Active: i32 = -2;
+pub const MUIV_NListtree_Move_NewListNode_Root: u32 = 0;
+pub const MUIV_NListtree_Move_NewListNode_Active: i32 = -2;
+pub const MUIV_NListtree_Move_NewTreeNode_Head: u32 = 0;
+pub const MUIV_NListtree_Move_NewTreeNode_Tail: i32 = -1;
+pub const MUIV_NListtree_Move_NewTreeNode_Active: i32 = -2;
+pub const MUIV_NListtree_Move_NewTreeNode_Sorted: i32 = -4;
+pub const MUIV_NListtree_Move_Flag_KeepStructure: u32 = 8192;
+pub const MUIV_NListtree_Open_ListNode_Root: u32 = 0;
+pub const MUIV_NListtree_Open_ListNode_Parent: i32 = -1;
+pub const MUIV_NListtree_Open_ListNode_Active: i32 = -2;
+pub const MUIV_NListtree_Open_TreeNode_Head: u32 = 0;
+pub const MUIV_NListtree_Open_TreeNode_Tail: i32 = -1;
+pub const MUIV_NListtree_Open_TreeNode_Active: i32 = -2;
+pub const MUIV_NListtree_Open_TreeNode_All: i32 = -3;
+pub const MUIV_NListtree_Remove_ListNode_Root: u32 = 0;
+pub const MUIV_NListtree_Remove_ListNode_Active: i32 = -2;
+pub const MUIV_NListtree_Remove_TreeNode_Head: u32 = 0;
+pub const MUIV_NListtree_Remove_TreeNode_Tail: i32 = -1;
+pub const MUIV_NListtree_Remove_TreeNode_Active: i32 = -2;
+pub const MUIV_NListtree_Remove_TreeNode_All: i32 = -3;
+pub const MUIV_NListtree_Remove_TreeNode_Selected: i32 = -4;
+pub const MUIV_NListtree_Remove_Flag_NoActive: u32 = 8192;
+pub const MUIV_NListtree_Rename_TreeNode_Active: i32 = -2;
+pub const MUIV_NListtree_Rename_Flag_User: u32 = 256;
+pub const MUIV_NListtree_Rename_Flag_NoRefresh: u32 = 512;
+pub const MUIV_NListtree_Sort_ListNode_Root: u32 = 0;
+pub const MUIV_NListtree_Sort_ListNode_Active: i32 = -2;
+pub const MUIV_NListtree_Sort_TreeNode_Active: i32 = -3;
+pub const MUIV_NListtree_Sort_Flag_RecursiveOpen: u32 = 8192;
+pub const MUIV_NListtree_Sort_Flag_RecursiveAll: u32 = 4096;
+pub const MUIV_NListtree_TestPos_Result_None: u32 = 0;
+pub const MUIV_NListtree_TestPos_Result_Above: u32 = 1;
+pub const MUIV_NListtree_TestPos_Result_Below: u32 = 2;
+pub const MUIV_NListtree_TestPos_Result_Onto: u32 = 3;
+pub const MUIV_NListtree_TestPos_Result_Sorted: u32 = 4;
+pub const MUIV_NListtree_Redraw_Active: i32 = -1;
+pub const MUIV_NListtree_Redraw_All: i32 = -2;
+pub const MUIV_NListtree_Redraw_Flag_Nr: u32 = 32768;
+pub const MUIV_NListtree_Select_Active: i32 = -1;
+pub const MUIV_NListtree_Select_All: i32 = -2;
+pub const MUIV_NListtree_Select_Visible: i32 = -3;
+pub const MUIV_NListtree_Select_Off: u32 = 0;
+pub const MUIV_NListtree_Select_On: u32 = 1;
+pub const MUIV_NListtree_Select_Toggle: u32 = 2;
+pub const MUIV_NListtree_Select_Ask: u32 = 3;
+pub const MUIV_NListtree_Select_Flag_Force: u32 = 32768;
+pub const MUIV_NListtree_NextSelected_Start: i32 = -1;
+pub const MUIV_NListtree_NextSelected_End: i32 = -1;
+pub const MUIV_NListtree_Copy_SourceListNode_Root: u32 = 0;
+pub const MUIV_NListtree_Copy_SourceListNode_Active: i32 = -2;
+pub const MUIV_NListtree_Copy_SourceTreeNode_Head: u32 = 0;
+pub const MUIV_NListtree_Copy_SourceTreeNode_Tail: i32 = -1;
+pub const MUIV_NListtree_Copy_SourceTreeNode_Active: i32 = -2;
+pub const MUIV_NListtree_Copy_DestListNode_Root: u32 = 0;
+pub const MUIV_NListtree_Copy_DestListNode_Active: i32 = -2;
+pub const MUIV_NListtree_Copy_DestTreeNode_Head: u32 = 0;
+pub const MUIV_NListtree_Copy_DestTreeNode_Tail: i32 = -1;
+pub const MUIV_NListtree_Copy_DestTreeNode_Active: i32 = -2;
+pub const MUIV_NListtree_Copy_DestTreeNode_Sorted: i32 = -4;
+pub const MUIV_NListtree_Copy_Flag_KeepStructure: u32 = 8192;
+pub const MUIV_NListtree_PrevSelected_Start: i32 = -1;
+pub const MUIV_NListtree_PrevSelected_End: i32 = -1;
+pub const MUIV_NListtree_CopyToClip_Active: i32 = -1;
+pub const MUIC_NListviews_mcp: &[u8; 15] = b"NListviews.mcp\0";
+pub const MUICFG_NList_Pen_Title: u32 = 2639331329;
+pub const MUICFG_NList_Pen_List: u32 = 2639331330;
+pub const MUICFG_NList_Pen_Select: u32 = 2639331331;
+pub const MUICFG_NList_Pen_Cursor: u32 = 2639331332;
+pub const MUICFG_NList_Pen_UnselCur: u32 = 2639331333;
+pub const MUICFG_NList_Pen_Inactive: u32 = 2639331588;
+pub const MUICFG_NList_BG_Title: u32 = 2639331334;
+pub const MUICFG_NList_BG_List: u32 = 2639331335;
+pub const MUICFG_NList_BG_Select: u32 = 2639331336;
+pub const MUICFG_NList_BG_Cursor: u32 = 2639331337;
+pub const MUICFG_NList_BG_UnselCur: u32 = 2639331338;
+pub const MUICFG_NList_BG_Inactive: u32 = 2639331589;
+pub const MUICFG_NList_Font: u32 = 2639331339;
+pub const MUICFG_NList_Font_Little: u32 = 2639331340;
+pub const MUICFG_NList_Font_Fixed: u32 = 2639331341;
+pub const MUICFG_NList_VertInc: u32 = 2639331342;
+pub const MUICFG_NList_DragType: u32 = 2639331343;
+pub const MUICFG_NList_MultiSelect: u32 = 2639331344;
+pub const MUICFG_NListview_VSB: u32 = 2639331345;
+pub const MUICFG_NListview_HSB: u32 = 2639331346;
+pub const MUICFG_NList_DragQualifier: u32 = 2639331347;
+pub const MUICFG_NList_Smooth: u32 = 2639331348;
+pub const MUICFG_NList_ForcePen: u32 = 2639331349;
+pub const MUICFG_NList_StackCheck: u32 = 2639331350;
+pub const MUICFG_NList_ColWidthDrag: u32 = 2639331351;
+pub const MUICFG_NList_PartialCol: u32 = 2639331352;
+pub const MUICFG_NList_List_Select: u32 = 2639331353;
+pub const MUICFG_NList_Menu: u32 = 2639331354;
+pub const MUICFG_NList_PartialChar: u32 = 2639331355;
+pub const MUICFG_NList_PointerColor: u32 = 2639331356;
+pub const MUICFG_NList_SerMouseFix: u32 = 2639331357;
+pub const MUICFG_NList_Keys: u32 = 2639331358;
+pub const MUICFG_NList_DragLines: u32 = 2639331359;
+pub const MUICFG_NList_VCenteredLines: u32 = 2639331360;
+pub const MUICFG_NList_SelectPointer: u32 = 2639331590;
+pub const MUICFG_NList_WheelStep: u32 = 2639331585;
+pub const MUICFG_NList_WheelFast: u32 = 2639331586;
+pub const MUICFG_NList_WheelMMB: u32 = 2639331587;
+pub const MUIV_NList_MultiSelect_MMB_On: u32 = 768;
+pub const MUIV_NList_MultiSelect_MMB_Off: u32 = 256;
+pub const MUIV_NList_ColWidthDrag_One: u32 = 0;
+pub const MUIV_NList_ColWidthDrag_All: u32 = 1;
+pub const MUIV_NList_ColWidthDrag_Visual: u32 = 2;
+pub const MUIC_Popplaceholder: &[u8; 19] = b"Popplaceholder.mcc\0";
+pub const MUIC_Popph: &[u8; 19] = b"Popplaceholder.mcc\0";
+pub const MUIB_Popplaceholder: u32 = 2307850240;
+pub const MUIA_Popph_Array: u32 = 2307850256;
+pub const MUIA_Popph_Separator: u32 = 2307850257;
+pub const MUIA_Popph_Contents: u32 = 2307850258;
+pub const MUIA_Popph_StringKey: u32 = 2307850259;
+pub const MUIA_Popph_PopbuttonKey: u32 = 2307850260;
+pub const MUIA_Popph_StringMaxLen: u32 = 2307850261;
+pub const MUIA_Popph_CopyEntries: u32 = 2307850262;
+pub const MUIA_Popph_PopAsl: u32 = 2307850263;
+pub const MUIA_Popph_AslActive: u32 = 2307850264;
+pub const MUIA_Popph_AslType: u32 = 2307850265;
+pub const MUIA_Popph_Avoid: u32 = 2307850266;
+pub const MUIA_Popph_StringType: u32 = 2307850267;
+pub const MUIA_Popph_ReplaceMode: u32 = 2307850268;
+pub const MUIA_Popph_StringObject: u32 = 2307850269;
+pub const MUIA_Popph_ListObject: u32 = 2307850270;
+pub const MUIA_Popph_DropObject: u32 = 2307850271;
+pub const MUIA_Popph_BufferPos: u32 = 2307850272;
+pub const MUIA_Popph_MaxLen: u32 = 2307850273;
+pub const MUIA_Popph_ContextMenu: u32 = 2307850274;
+pub const MUIA_Popph_PopCycleChain: u32 = 2307850275;
+pub const MUIA_Popph_Title: u32 = 2307850276;
+pub const MUIA_Popph_SingleColumn: u32 = 2307850277;
+pub const MUIA_Popph_AutoClose: u32 = 2307850278;
+pub const MUIM_Popph_OpenAsl: u32 = 2307850240;
+pub const MUIM_Popph_DoCut: u32 = 2307850241;
+pub const MUIM_Popph_DoCopy: u32 = 2307850242;
+pub const MUIM_Popph_DoPaste: u32 = 2307850243;
+pub const MUIM_Popph_DoClear: u32 = 2307850244;
+pub const MUIV_Popph_StringType_String: u32 = 0;
+pub const MUIV_Popph_StringType_Betterstring: u32 = 1;
+pub const MUIV_Popph_StringType_Textinput: u32 = 2;
+pub const MUIV_Popph_Avoid_Betterstring: u32 = 1;
+pub const MUIV_Popph_Avoid_Textinput: u32 = 2;
+pub const MUIV_Popph_InsertMode_DD_Default: u32 = 1;
+pub const MUIV_Popph_InsertMode_DD_CursorPos: u32 = 2;
+pub const MUIV_Popph_InsertMode_DD_Apend: u32 = 4;
+pub const MUIV_Popph_InsertMode_DD_Prepend: u32 = 8;
+pub const MUIV_Popph_InsertMode_DC_Default: u32 = 16;
+pub const MUIV_Popph_InsertMode_DC_CursorPos: u32 = 32;
+pub const MUIV_Popph_InsertMode_DC_Apend: u32 = 64;
+pub const MUIV_Popph_InsertMode_DC_Prepend: u32 = 128;
+pub const MUIV_Popph_InsertMode_Default: u32 = 17;
+pub const MUIV_Popph_InsertMode_CursorPos: u32 = 34;
+pub const MUIV_Popph_InsertMode_Apend: u32 = 68;
+pub const MUIV_Popph_InsertMode_Prepend: u32 = 136;
+pub const MUIC_Rawimage: &[u8; 13] = b"Rawimage.mcc\0";
+pub const MUIA_Rawimage_Data: u32 = 4275109908;
+pub const MUIC_TextEditor: &[u8; 15] = b"TextEditor.mcc\0";
+pub const MUIA_TextEditor_Contents: u32 = 2902458370;
+pub const MUIA_TextEditor_CursorX: u32 = 2902458372;
+pub const MUIA_TextEditor_CursorY: u32 = 2902458373;
+pub const MUIA_TextEditor_DoubleClickHook: u32 = 2902458374;
+pub const MUIA_TextEditor_TypeAndSpell: u32 = 2902458375;
+pub const MUIA_TextEditor_ExportHook: u32 = 2902458376;
+pub const MUIA_TextEditor_ExportWrap: u32 = 2902458377;
+pub const MUIA_TextEditor_FixedFont: u32 = 2902458378;
+pub const MUIA_TextEditor_Flow: u32 = 2902458379;
+pub const MUIA_TextEditor_HasChanged: u32 = 2902458380;
+pub const MUIA_TextEditor_Prop_DeltaFactor: u32 = 2902458381;
+pub const MUIA_TextEditor_ImportHook: u32 = 2902458382;
+pub const MUIA_TextEditor_InsertMode: u32 = 2902458383;
+pub const MUIA_TextEditor_ImportWrap: u32 = 2902458384;
+pub const MUIA_TextEditor_KeyBindings: u32 = 2902458385;
+pub const MUIA_TextEditor_UndoAvailable: u32 = 2902458386;
+pub const MUIA_TextEditor_RedoAvailable: u32 = 2902458387;
+pub const MUIA_TextEditor_AreaMarked: u32 = 2902458388;
+pub const MUIA_TextEditor_Prop_Entries: u32 = 2902458389;
+pub const MUIA_TextEditor_Prop_Visible: u32 = 2902458390;
+pub const MUIA_TextEditor_Quiet: u32 = 2902458391;
+pub const MUIA_TextEditor_NumLock: u32 = 2902458392;
+pub const MUIA_TextEditor_ReadOnly: u32 = 2902458393;
+pub const MUIA_TextEditor_Slider: u32 = 2902458394;
+pub const MUIA_TextEditor_InVirtualGroup: u32 = 2902458395;
+pub const MUIA_TextEditor_StyleBold: u32 = 2902458396;
+pub const MUIA_TextEditor_StyleItalic: u32 = 2902458397;
+pub const MUIA_TextEditor_StyleUnderline: u32 = 2902458398;
+pub const MUIA_TextEditor_Prop_First: u32 = 2902458400;
+pub const MUIA_TextEditor_WrapBorder: u32 = 2902458401;
+pub const MUIA_TextEditor_Separator: u32 = 2902458412;
+pub const MUIA_TextEditor_Pen: u32 = 2902458414;
+pub const MUIA_TextEditor_ColorMap: u32 = 2902458415;
+pub const MUIA_TextEditor_MultiColorQuoting: u32 = 2902458417;
+pub const MUIA_TextEditor_Rows: u32 = 2902458418;
+pub const MUIA_TextEditor_Columns: u32 = 2902458419;
+pub const MUIA_TextEditor_AutoClip: u32 = 2902458420;
+pub const MUIA_TextEditor_CursorPosition: u32 = 2902458421;
+pub const MUIA_TextEditor_KeyUpFocus: u32 = 2902458422;
+pub const MUIA_TextEditor_UndoLevels: u32 = 2902458424;
+pub const MUIA_TextEditor_WrapMode: u32 = 2902458425;
+pub const MUIA_TextEditor_ActiveObjectOnClick: u32 = 2902458426;
+pub const MUIA_TextEditor_PasteStyles: u32 = 2902458427;
+pub const MUIA_TextEditor_PasteColors: u32 = 2902458428;
+pub const MUIA_TextEditor_ConvertTabs: u32 = 2902458429;
+pub const MUIA_TextEditor_WrapWords: u32 = 2902458430;
+pub const MUIA_TextEditor_TabSize: u32 = 2902458431;
+pub const MUIA_TextEditor_Keywords: u32 = 2902458432;
+pub const MUIA_TextEditor_MatchedKeyword: u32 = 2902458433;
+pub const MUIM_TextEditor_HandleError: u32 = 2902458399;
+pub const MUIM_TextEditor_AddKeyBindings: u32 = 2902458402;
+pub const MUIM_TextEditor_ARexxCmd: u32 = 2902458403;
+pub const MUIM_TextEditor_ClearText: u32 = 2902458404;
+pub const MUIM_TextEditor_ExportText: u32 = 2902458405;
+pub const MUIM_TextEditor_InsertText: u32 = 2902458406;
+pub const MUIM_TextEditor_MacroBegin: u32 = 2902458407;
+pub const MUIM_TextEditor_MacroEnd: u32 = 2902458408;
+pub const MUIM_TextEditor_MacroExecute: u32 = 2902458409;
+pub const MUIM_TextEditor_Replace: u32 = 2902458410;
+pub const MUIM_TextEditor_Search: u32 = 2902458411;
+pub const MUIM_TextEditor_MarkText: u32 = 2902458412;
+pub const MUIM_TextEditor_QueryKeyAction: u32 = 2902458413;
+pub const MUIM_TextEditor_SetBlock: u32 = 2902458414;
+pub const MUIM_TextEditor_BlockInfo: u32 = 2902458416;
+pub const MUIM_TextEditor_ExportBlock: u32 = 2902458423;
+pub const MUIV_TextEditor_ExportHook_Plain: u32 = 0;
+pub const MUIV_TextEditor_ExportHook_EMail: u32 = 1;
+pub const MUIV_TextEditor_ExportHook_NoStyle: u32 = 2;
+pub const MUIV_TextEditor_Flow_Left: u32 = 0;
+pub const MUIV_TextEditor_Flow_Center: u32 = 1;
+pub const MUIV_TextEditor_Flow_Right: u32 = 2;
+pub const MUIV_TextEditor_Flow_Justified: u32 = 3;
+pub const MUIV_TextEditor_ImportHook_Plain: u32 = 0;
+pub const MUIV_TextEditor_ImportHook_EMail: u32 = 2;
+pub const MUIV_TextEditor_ImportHook_MIME: u32 = 3;
+pub const MUIV_TextEditor_ImportHook_MIMEQuoted: u32 = 4;
+pub const MUIV_TextEditor_InsertText_Cursor: u32 = 0;
+pub const MUIV_TextEditor_InsertText_Top: u32 = 1;
+pub const MUIV_TextEditor_InsertText_Bottom: u32 = 2;
+pub const MUIV_TextEditor_WrapMode_NoWrap: u32 = 0;
+pub const MUIV_TextEditor_WrapMode_SoftWrap: u32 = 1;
+pub const MUIV_TextEditor_WrapMode_HardWrap: u32 = 2;
+pub const MUIV_TextEditor_TabSize_Default: u32 = 0;
+pub const MUIV_TextEditor_MarkText_All: i32 = -1;
+pub const MUIV_TextEditor_MarkText_None: i32 = -1;
+pub const MUIV_TextEditor_SetBlock_Min: i32 = -1;
+pub const MUIV_TextEditor_SetBlock_Max: i32 = -2;
+pub const MUIF_TextEditor_Search_FromTop: u32 = 1;
+pub const MUIF_TextEditor_Search_Next: u32 = 2;
+pub const MUIF_TextEditor_Search_CaseSensitive: u32 = 4;
+pub const MUIF_TextEditor_Search_DOSPattern: u32 = 8;
+pub const MUIF_TextEditor_Search_Backwards: u32 = 16;
+pub const MUIF_TextEditor_ExportBlock_FullLines: u32 = 1;
+pub const MUIF_TextEditor_ExportBlock_TakeBlock: u32 = 2;
+pub const MUIF_TextEditor_SetBlock_Color: u32 = 1;
+pub const MUIF_TextEditor_SetBlock_StyleBold: u32 = 2;
+pub const MUIF_TextEditor_SetBlock_StyleItalic: u32 = 4;
+pub const MUIF_TextEditor_SetBlock_StyleUnderline: u32 = 8;
+pub const MUIF_TextEditor_SetBlock_Flow: u32 = 16;
+pub const MUIV_TextEditor_KeyAction_Up: u32 = 0;
+pub const MUIV_TextEditor_KeyAction_Down: u32 = 1;
+pub const MUIV_TextEditor_KeyAction_Left: u32 = 2;
+pub const MUIV_TextEditor_KeyAction_Right: u32 = 3;
+pub const MUIV_TextEditor_KeyAction_PageUp: u32 = 4;
+pub const MUIV_TextEditor_KeyAction_PageDown: u32 = 5;
+pub const MUIV_TextEditor_KeyAction_StartOfLine: u32 = 6;
+pub const MUIV_TextEditor_KeyAction_EndOfLine: u32 = 7;
+pub const MUIV_TextEditor_KeyAction_Top: u32 = 8;
+pub const MUIV_TextEditor_KeyAction_Bottom: u32 = 9;
+pub const MUIV_TextEditor_KeyAction_PrevWord: u32 = 10;
+pub const MUIV_TextEditor_KeyAction_NextWord: u32 = 11;
+pub const MUIV_TextEditor_KeyAction_PrevLine: u32 = 12;
+pub const MUIV_TextEditor_KeyAction_NextLine: u32 = 13;
+pub const MUIV_TextEditor_KeyAction_PrevSentence: u32 = 14;
+pub const MUIV_TextEditor_KeyAction_NextSentence: u32 = 15;
+pub const MUIV_TextEditor_KeyAction_SuggestWord: u32 = 16;
+pub const MUIV_TextEditor_KeyAction_Backspace: u32 = 17;
+pub const MUIV_TextEditor_KeyAction_Delete: u32 = 18;
+pub const MUIV_TextEditor_KeyAction_Return: u32 = 19;
+pub const MUIV_TextEditor_KeyAction_Tab: u32 = 20;
+pub const MUIV_TextEditor_KeyAction_Cut: u32 = 21;
+pub const MUIV_TextEditor_KeyAction_Copy: u32 = 22;
+pub const MUIV_TextEditor_KeyAction_Paste: u32 = 23;
+pub const MUIV_TextEditor_KeyAction_Undo: u32 = 24;
+pub const MUIV_TextEditor_KeyAction_Redo: u32 = 25;
+pub const MUIV_TextEditor_KeyAction_DelBOL: u32 = 26;
+pub const MUIV_TextEditor_KeyAction_DelEOL: u32 = 27;
+pub const MUIV_TextEditor_KeyAction_DelBOW: u32 = 28;
+pub const MUIV_TextEditor_KeyAction_DelEOW: u32 = 29;
+pub const MUIV_TextEditor_KeyAction_NextGadget: u32 = 30;
+pub const MUIV_TextEditor_KeyAction_GotoBookmark1: u32 = 31;
+pub const MUIV_TextEditor_KeyAction_GotoBookmark2: u32 = 32;
+pub const MUIV_TextEditor_KeyAction_GotoBookmark3: u32 = 33;
+pub const MUIV_TextEditor_KeyAction_SetBookmark1: u32 = 34;
+pub const MUIV_TextEditor_KeyAction_SetBookmark2: u32 = 35;
+pub const MUIV_TextEditor_KeyAction_SetBookmark3: u32 = 36;
+pub const MUIV_TextEditor_KeyAction_DelLine: u32 = 37;
+pub const MUIV_TextEditor_KeyAction_SelectAll: u32 = 38;
+pub const MUIV_TextEditor_KeyAction_SelectNone: u32 = 39;
+pub const MUIC_TextEditor_mcp: &[u8; 15] = b"TextEditor.mcp\0";
+pub const MUICFG_TextEditor_Background: u32 = 2902458449;
+pub const MUICFG_TextEditor_BlinkSpeed: u32 = 2902458450;
+pub const MUICFG_TextEditor_BlockQual: u32 = 2902458451;
+pub const MUICFG_TextEditor_CheckWord: u32 = 2902458448;
+pub const MUICFG_TextEditor_CursorColor: u32 = 2902458452;
+pub const MUICFG_TextEditor_CursorTextColor: u32 = 2902458453;
+pub const MUICFG_TextEditor_CursorWidth: u32 = 2902458454;
+pub const MUICFG_TextEditor_FixedFont: u32 = 2902458455;
+pub const MUICFG_TextEditor_Frame: u32 = 2902458456;
+pub const MUICFG_TextEditor_HighlightColor: u32 = 2902458457;
+pub const MUICFG_TextEditor_MarkedColor: u32 = 2902458458;
+pub const MUICFG_TextEditor_NormalFont: u32 = 2902458459;
+pub const MUICFG_TextEditor_SetMaxPen: u32 = 2902458460;
+pub const MUICFG_TextEditor_Smooth: u32 = 2902458461;
+pub const MUICFG_TextEditor_TabSize: u32 = 2902458462;
+pub const MUICFG_TextEditor_TextColor: u32 = 2902458463;
+pub const MUICFG_TextEditor_UndoSize: u32 = 2902458464;
+pub const MUICFG_TextEditor_TypeNSpell: u32 = 2902458465;
+pub const MUICFG_TextEditor_LookupCmd: u32 = 2902458466;
+pub const MUICFG_TextEditor_SuggestCmd: u32 = 2902458467;
+pub const MUICFG_TextEditor_Keybindings: u32 = 2902458468;
+pub const MUICFG_TextEditor_SuggestKey: u32 = 2902458469;
+pub const MUICFG_TextEditor_SeparatorShine: u32 = 2902458470;
+pub const MUICFG_TextEditor_SeparatorShadow: u32 = 2902458471;
+pub const MUICFG_TextEditor_ConfigVersion: u32 = 2902458472;
+pub const MUICFG_TextEditor_InactiveCursor: u32 = 2902458473;
+pub const MUICFG_TextEditor_SelectPointer: u32 = 2902458474;
+pub const MUICFG_TextEditor_InactiveColor: u32 = 2902458475;
+pub const MUIC_TheButton: &[u8; 14] = b"TheButton.mcc\0";
+pub const MUIC_TheBar: &[u8; 11] = b"TheBar.mcc\0";
+pub const MUIC_TheBarVirt: &[u8; 15] = b"TheBarVirt.mcc\0";
+pub const MUIM_TheBar_Rebuild: u32 = 4150985260;
+pub const MUIM_TheBar_DeActivate: u32 = 4150985262;
+pub const MUIM_TheBar_AddButton: u32 = 4150985263;
+pub const MUIM_TheBar_AddSpacer: u32 = 4150985264;
+pub const MUIM_TheBar_GetObject: u32 = 4150985265;
+pub const MUIM_TheBar_DoOnButton: u32 = 4150985266;
+pub const MUIM_TheBar_SetAttr: u32 = 4150985267;
+pub const MUIM_TheBar_GetAttr: u32 = 4150985268;
+pub const MUIM_TheBar_Clear: u32 = 4150985269;
+pub const MUIM_TheBar_Sort: u32 = 4150985270;
+pub const MUIM_TheBar_Remove: u32 = 4150985271;
+pub const MUIM_TheBar_GetDragImage: u32 = 4150985272;
+pub const MUIM_TheBar_Notify: u32 = 4150985273;
+pub const MUIM_TheBar_KillNotify: u32 = 4150985274;
+pub const MUIM_TheBar_NoNotifySetAttr: u32 = 4150985275;
+pub const MUIV_TheBar_Attr_Hide: u32 = 4150985260;
+pub const MUIV_TheBar_Attr_Sleep: u32 = 4150985261;
+pub const MUIV_TheBar_Attr_Disabled: u32 = 4150985262;
+pub const MUIV_TheBar_Attr_Selected: u32 = 4150985263;
+pub const MUIA_TheBar_Attr_Hide: u32 = 4150985260;
+pub const MUIA_TheBar_Attr_Sleep: u32 = 4150985261;
+pub const MUIA_TheBar_Attr_Disabled: u32 = 4150985262;
+pub const MUIA_TheBar_Attr_Selected: u32 = 4150985263;
+pub const MUIV_TheBar_Qualifier: u32 = 1233727797;
+pub const MUIA_TheBar_MinVer: u32 = 4150985270;
+pub const MUIA_TheBar_Buttons: u32 = 4150985271;
+pub const MUIA_TheBar_Images: u32 = 4150985272;
+pub const MUIA_TheBar_Pics: u32 = 4150985273;
+pub const MUIA_TheBar_PicsDrawer: u32 = 4150985274;
+pub const MUIA_TheBar_ViewMode: u32 = 4150985275;
+pub const MUIA_TheBar_Borderless: u32 = 4150985276;
+pub const MUIA_TheBar_Raised: u32 = 4150985277;
+pub const MUIA_TheBar_Sunny: u32 = 4150985278;
+pub const MUIA_TheBar_Scaled: u32 = 4150985279;
+pub const MUIA_TheBar_SpacerIndex: u32 = 4150985280;
+pub const MUIA_TheBar_Strip: u32 = 4150985281;
+pub const MUIA_TheBar_StripBrush: u32 = 4150985282;
+pub const MUIA_TheBar_EnableKeys: u32 = 4150985283;
+pub const MUIA_TheBar_TextOnly: u32 = 4150985284;
+pub const MUIA_TheBar_LabelPos: u32 = 4150985285;
+pub const MUIA_TheBar_BarPos: u32 = 4150985286;
+pub const MUIA_TheBar_DragBar: u32 = 4150985287;
+pub const MUIA_TheBar_Frame: u32 = 4150985288;
+pub const MUIA_TheBar_Limbo: u32 = 4150985289;
+pub const MUIA_TheBar_Active: u32 = 4150985290;
+pub const MUIA_TheBar_Columns: u32 = 4150985291;
+pub const MUIA_TheBar_Rows: u32 = 4150985292;
+pub const MUIA_TheBar_FreeHoriz: u32 = 4150985293;
+pub const MUIA_TheBar_FreeVert: u32 = 4150985294;
+pub const MUIA_TheBar_Free: u32 = 4150985295;
+pub const MUIA_TheBar_BarSpacer: u32 = 4150985296;
+pub const MUIA_TheBar_RemoveSpacers: u32 = 4150985297;
+pub const MUIA_TheBar_SelImages: u32 = 4150985299;
+pub const MUIA_TheBar_DisImages: u32 = 4150985300;
+pub const MUIA_TheBar_SelPics: u32 = 4150985301;
+pub const MUIA_TheBar_DisPics: u32 = 4150985302;
+pub const MUIA_TheBar_SelStrip: u32 = 4150985303;
+pub const MUIA_TheBar_DisStrip: u32 = 4150985304;
+pub const MUIA_TheBar_SelStripBrush: u32 = 4150985305;
+pub const MUIA_TheBar_DisStripBrush: u32 = 4150985306;
+pub const MUIA_TheBar_StripRows: u32 = 4150985307;
+pub const MUIA_TheBar_StripCols: u32 = 4150985308;
+pub const MUIA_TheBar_StripHSpace: u32 = 4150985309;
+pub const MUIA_TheBar_StripVSpace: u32 = 4150985310;
+pub const MUIA_TheBar_HorizSpacing: u32 = 4150985311;
+pub const MUIA_TheBar_VertSpacing: u32 = 4150985312;
+pub const MUIA_TheBar_BarSpacerSpacing: u32 = 4150985313;
+pub const MUIA_TheBar_HorizInnerSpacing: u32 = 4150985314;
+pub const MUIA_TheBar_TopInnerSpacing: u32 = 4150985315;
+pub const MUIA_TheBar_BottomInnerSpacing: u32 = 4150985316;
+pub const MUIA_TheBar_LeftBarFrameSpacing: u32 = 4150985317;
+pub const MUIA_TheBar_RightBarFrameSpacing: u32 = 4150985318;
+pub const MUIA_TheBar_TopBarFrameSpacing: u32 = 4150985319;
+pub const MUIA_TheBar_BottomBarFrameSpacing: u32 = 4150985320;
+pub const MUIA_TheBar_HorizTextGfxSpacing: u32 = 4150985321;
+pub const MUIA_TheBar_VertTextGfxSpacing: u32 = 4150985322;
+pub const MUIA_TheBar_Precision: u32 = 4150985323;
+pub const MUIA_TheBar_Scale: u32 = 4150985325;
+pub const MUIA_TheBar_DisMode: u32 = 4150985326;
+pub const MUIA_TheBar_SpecialSelect: u32 = 4150985327;
+pub const MUIA_TheBar_TextOverUseShine: u32 = 4150985328;
+pub const MUIA_TheBar_IgnoreSelImages: u32 = 4150985329;
+pub const MUIA_TheBar_IgnoreDisImages: u32 = 4150985330;
+pub const MUIA_TheBar_DontMove: u32 = 4150985331;
+pub const MUIA_TheBar_MouseOver: u32 = 4150985332;
+pub const MUIA_TheBar_NtRaiseActive: u32 = 4150985333;
+pub const MUIA_TheBar_SpacersSize: u32 = 4150985334;
+pub const MUIA_TheBar_Appearance: u32 = 4150985335;
+pub const MUIA_TheBar_IgnoreAppearance: u32 = 4150985336;
+pub const MUIA_TheBar_HoveredButton: u32 = 4150985337;
+pub const MUIV_TheBar_BarPos_Up: u32 = 0;
+pub const MUIV_TheBar_BarPos_Down: u32 = 2;
+pub const MUIV_TheBar_SpacersSize_PointsFlag: u32 = 64;
+pub const MUIV_TheBar_End: u32 = 4294967295;
+pub const MUIV_TheBar_BarSpacer: u32 = 4294967294;
+pub const MUIV_TheBar_ButtonSpacer: u32 = 4294967293;
+pub const MUIV_TheBar_ImageSpacer: u32 = 4294967292;
+pub const MUIM_TheButton_Build: u32 = 4150985160;
+pub const MUIM_TheButton_SendNotify: u32 = 4150985161;
+pub const MUIA_TheButton_MinVer: u32 = 4150985160;
+pub const MUIA_TheButton_MouseOver: u32 = 4150985161;
+pub const MUIA_TheButton_Quiet: u32 = 4150985162;
+pub const MUIA_TheButton_Spacer: u32 = 4150985163;
+pub const MUIA_TheButton_TheBar: u32 = 4150985164;
+pub const MUIA_TheButton_Image: u32 = 4150985165;
+pub const MUIA_TheButton_Label: u32 = 4150985166;
+pub const MUIA_TheButton_InVirtgroup: u32 = 4150985167;
+pub const MUIA_TheButton_ViewMode: u32 = 4150985168;
+pub const MUIA_TheButton_Borderless: u32 = 4150985169;
+pub const MUIA_TheButton_Raised: u32 = 4150985170;
+pub const MUIA_TheButton_Sunny: u32 = 4150985171;
+pub const MUIA_TheButton_Scaled: u32 = 4150985172;
+pub const MUIA_TheButton_NoClick: u32 = 4150985173;
+pub const MUIA_TheButton_Toggle: u32 = 4150985174;
+pub const MUIA_TheButton_Immediate: u32 = 4150985175;
+pub const MUIA_TheButton_EnableKey: u32 = 4150985176;
+pub const MUIA_TheButton_LabelPos: u32 = 4150985177;
+pub const MUIA_TheButton_SelImage: u32 = 4150985178;
+pub const MUIA_TheButton_DisImage: u32 = 4150985179;
+pub const MUIA_TheButton_HorizTextGfxSpacing: u32 = 4150985180;
+pub const MUIA_TheButton_VertTextGfxSpacing: u32 = 4150985181;
+pub const MUIA_TheButton_HorizInnerSpacing: u32 = 4150985182;
+pub const MUIA_TheButton_TopInnerSpacing: u32 = 4150985183;
+pub const MUIA_TheButton_BottomInnerSpacing: u32 = 4150985184;
+pub const MUIA_TheButton_Precision: u32 = 4150985185;
+pub const MUIA_TheButton_Event: u32 = 4150985186;
+pub const MUIA_TheButton_Scale: u32 = 4150985187;
+pub const MUIA_TheButton_DisMode: u32 = 4150985188;
+pub const MUIA_TheButton_SpecialSelect: u32 = 4150985189;
+pub const MUIA_TheButton_TextOverUseShine: u32 = 4150985190;
+pub const MUIA_TheButton_IgnoreSelImages: u32 = 4150985191;
+pub const MUIA_TheButton_IgnoreDisImages: u32 = 4150985192;
+pub const MUIA_TheButton_Strip: u32 = 4150985193;
+pub const MUIA_TheButton_DontMove: u32 = 4150985194;
+pub const MUIA_TheButton_ID: u32 = 4150985195;
+pub const MUIA_TheButton_NtRaiseActive: u32 = 4150985196;
+pub const MUIA_TheButton_StripRows: u32 = 4150985197;
+pub const MUIA_TheButton_StripCols: u32 = 4150985198;
+pub const MUIA_TheButton_StripHorizSpace: u32 = 4150985199;
+pub const MUIA_TheButton_StripVertSpace: u32 = 4150985200;
+pub const MUIA_TheButton_NotifyList: u32 = 4150985201;
+pub const MUIC_Toolbar: &[u8; 12] = b"Toolbar.mcc\0";
+pub const MUIM_Toolbar_BottomEdge: u32 = 4244045831;
+pub const MUIM_Toolbar_CheckNotify: u32 = 4244045837;
+pub const MUIM_Toolbar_DrawButton: u32 = 4244045836;
+pub const MUIM_Toolbar_KillNotify: u32 = 4244045826;
+pub const MUIM_Toolbar_KillNotifyObj: u32 = 4244045827;
+pub const MUIM_Toolbar_LeftEdge: u32 = 4244045832;
+pub const MUIM_Toolbar_MultiSet: u32 = 4244045828;
+pub const MUIM_Toolbar_Notify: u32 = 4244045825;
+pub const MUIM_Toolbar_Redraw: u32 = 4244045829;
+pub const MUIM_Toolbar_ReloadImages: u32 = 4244045835;
+pub const MUIM_Toolbar_RightEdge: u32 = 4244045833;
+pub const MUIM_Toolbar_Set: u32 = 4244045830;
+pub const MUIM_Toolbar_TopEdge: u32 = 4244045834;
+pub const MUIV_Toolbar_Set_Ghosted: u32 = 4;
+pub const MUIV_Toolbar_Set_Gone: u32 = 8;
+pub const MUIV_Toolbar_Set_Selected: u32 = 16;
+pub const MUIV_Toolbar_Notify_Pressed: u32 = 0;
+pub const MUIV_Toolbar_Notify_Active: u32 = 1;
+pub const MUIV_Toolbar_Notify_Ghosted: u32 = 2;
+pub const MUIV_Toolbar_Notify_Gone: u32 = 3;
+pub const MUIV_Toolbar_Notify_LeftEdge: u32 = 4;
+pub const MUIV_Toolbar_Notify_RightEdge: u32 = 5;
+pub const MUIV_Toolbar_Notify_TopEdge: u32 = 6;
+pub const MUIV_Toolbar_Notify_BottomEdge: u32 = 7;
+pub const MUIV_Toolbar_Qualifier: u32 = 1233727797;
+pub const MUIA_Toolbar_Description: u32 = 4244045846;
+pub const MUIA_Toolbar_HelpString: u32 = 4244045847;
+pub const MUIA_Toolbar_Horizontal: u32 = 4244045845;
+pub const MUIA_Toolbar_ImageGhost: u32 = 4244045843;
+pub const MUIA_Toolbar_ImageNormal: u32 = 4244045841;
+pub const MUIA_Toolbar_ImageSelect: u32 = 4244045842;
+pub const MUIA_Toolbar_ImageType: u32 = 4244045840;
+pub const MUIA_Toolbar_ParseUnderscore: u32 = 4244045848;
+pub const MUIA_Toolbar_Path: u32 = 4244045851;
+pub const MUIA_Toolbar_Permutation: u32 = 4244045850;
+pub const MUIA_Toolbar_Qualifier: u32 = 4244045852;
+pub const MUIA_Toolbar_Reusable: u32 = 4244045849;
+pub const MUIV_Toolbar_ImageType_File: u32 = 0;
+pub const MUIV_Toolbar_ImageType_Memory: u32 = 1;
+pub const MUIV_Toolbar_ImageType_Object: u32 = 2;
+pub const MUIC_Urltext: &[u8; 12] = b"Urltext.mcc\0";
+pub const MUIA_Urltext_Url: u32 = 4274585808;
+pub const MUIA_Urltext_Text: u32 = 4274585809;
+pub const MUIA_Urltext_Active: u32 = 4274585810;
+pub const MUIA_Urltext_Visited: u32 = 4274585811;
+pub const MUIA_Urltext_Underline: u32 = 4274585812;
+pub const MUIA_Urltext_FallBack: u32 = 4274585813;
+pub const MUIA_Urltext_DoVisitedPen: u32 = 4274585814;
+pub const MUIA_Urltext_SetMax: u32 = 4274585815;
+pub const MUIA_Urltext_DoOpenURL: u32 = 4274585816;
+pub const MUIA_Urltext_NoMenu: u32 = 4274585817;
+pub const MUIA_Urltext_NoOpenURLPrefs: u32 = 4274585820;
+pub const MUIM_Urltext_OpenURL: u32 = 4274585801;
+pub const MUIM_Urltext_Copy: u32 = 4274585802;
 pub type APTR = *mut ::core::ffi::c_void;
 pub type LONG = ::core::ffi::c_int;
 pub type ULONG = ::core::ffi::c_uint;
@@ -1316,8 +3158,10 @@ pub type UWORD = ::core::ffi::c_ushort;
 pub type BYTE = ::core::ffi::c_schar;
 pub type UBYTE = ::core::ffi::c_uchar;
 pub type IPTR = ::core::ffi::c_ulong;
+pub type SIPTR = ::core::ffi::c_long;
 pub type STRPTR = *mut UBYTE;
 pub type CONST_STRPTR = *const UBYTE;
+pub type TEXT = ::core::ffi::c_uchar;
 pub type BOOL = ::core::ffi::c_short;
 pub type LONGBITS = ULONG;
 #[repr(C)]
@@ -1604,6 +3448,41 @@ pub struct _struct_Msg {
 pub type Msg = *mut _struct_Msg;
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
+pub struct opSet {
+    pub MethodID: ULONG,
+    pub ops_AttrList: *mut TagItem,
+    pub ops_GInfo: *mut GadgetInfo,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct opGet {
+    pub MethodID: ULONG,
+    pub __bindgen_padding_0: [u8; 4usize],
+    pub opg_AttrID: Tag,
+    pub opg_Storage: *mut IPTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct opAddTail {
+    pub MethodID: ULONG,
+    pub opat_List: *mut List,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct opUpdate {
+    pub MethodID: ULONG,
+    pub opu_AttrList: *mut TagItem,
+    pub opu_GInfo: *mut GadgetInfo,
+    pub opu_Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct opMember {
+    pub MethodID: ULONG,
+    pub opam_Object: *mut Object,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
 pub struct IClass {
     pub cl_Dispatcher: Hook,
     pub cl_Reserved: ULONG,
@@ -1767,6 +3646,17 @@ pub struct IFFHandle {
     pub iff_Stream: IPTR,
     pub iff_Flags: ULONG,
     pub iff_Depth: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUI_NotifyData {
+    pub mnd_GlobalInfo: *mut MUI_GlobalInfo,
+    pub mnd_UserData: IPTR,
+    pub mnd_ObjectID: ULONG,
+    pub mnd_NotifyList: *mut MinList,
+    pub mnd_ParentObject: *mut Object,
+    pub mnd_Attributes: *mut MUI_NotifyAttributes,
+    pub mnd_Dummy: IPTR,
 }
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
@@ -2211,6 +4101,12 @@ pub struct MUI_InputHandlerNode__bindgen_ty_1__bindgen_ty_1 {
     pub ihn_millis: UWORD,
     pub ihn_current: UWORD,
 }
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUI_GlobalInfo {
+    pub priv0: ULONG,
+    pub mgi_ApplicationObject: *mut Object,
+}
 pub const MUIO_Label: _bindgen_ty_2 = 1;
 pub const MUIO_Button: _bindgen_ty_2 = 2;
 pub const MUIO_Checkmark: _bindgen_ty_2 = 3;
@@ -2240,6 +4136,32 @@ pub struct MUI_MinMax {
     pub DefWidth: WORD,
     pub DefHeight: WORD,
 }
+pub const MUIKEY_RELEASE: _bindgen_ty_3 = -2;
+pub const MUIKEY_NONE: _bindgen_ty_3 = -1;
+pub const MUIKEY_PRESS: _bindgen_ty_3 = 0;
+pub const MUIKEY_TOGGLE: _bindgen_ty_3 = 1;
+pub const MUIKEY_UP: _bindgen_ty_3 = 2;
+pub const MUIKEY_DOWN: _bindgen_ty_3 = 3;
+pub const MUIKEY_PAGEUP: _bindgen_ty_3 = 4;
+pub const MUIKEY_PAGEDOWN: _bindgen_ty_3 = 5;
+pub const MUIKEY_TOP: _bindgen_ty_3 = 6;
+pub const MUIKEY_BOTTOM: _bindgen_ty_3 = 7;
+pub const MUIKEY_LEFT: _bindgen_ty_3 = 8;
+pub const MUIKEY_RIGHT: _bindgen_ty_3 = 9;
+pub const MUIKEY_WORDLEFT: _bindgen_ty_3 = 10;
+pub const MUIKEY_WORDRIGHT: _bindgen_ty_3 = 11;
+pub const MUIKEY_LINESTART: _bindgen_ty_3 = 12;
+pub const MUIKEY_LINEEND: _bindgen_ty_3 = 13;
+pub const MUIKEY_GADGET_NEXT: _bindgen_ty_3 = 14;
+pub const MUIKEY_GADGET_PREV: _bindgen_ty_3 = 15;
+pub const MUIKEY_GADGET_OFF: _bindgen_ty_3 = 16;
+pub const MUIKEY_WINDOW_CLOSE: _bindgen_ty_3 = 17;
+pub const MUIKEY_WINDOW_NEXT: _bindgen_ty_3 = 18;
+pub const MUIKEY_WINDOW_PREV: _bindgen_ty_3 = 19;
+pub const MUIKEY_HELP: _bindgen_ty_3 = 20;
+pub const MUIKEY_POPUP: _bindgen_ty_3 = 21;
+pub const MUIKEY_COUNT: _bindgen_ty_3 = 22;
+pub type _bindgen_ty_3 = ::core::ffi::c_int;
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
 pub struct MUI_CustomClass {
@@ -2252,10 +4174,40 @@ pub struct MUI_CustomClass {
     pub mcc_Class: *mut IClass,
     pub mcc_Module: *mut Library,
 }
+pub const MPEN_SHINE: MPen = 0;
+pub const MPEN_HALFSHINE: MPen = 1;
+pub const MPEN_BACKGROUND: MPen = 2;
+pub const MPEN_HALFSHADOW: MPen = 3;
+pub const MPEN_SHADOW: MPen = 4;
+pub const MPEN_TEXT: MPen = 5;
+pub const MPEN_FILL: MPen = 6;
+pub const MPEN_MARK: MPen = 7;
+pub const MPEN_COUNT: MPen = 8;
+pub type MPen = ::core::ffi::c_uint;
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
 pub struct MUI_PenSpec {
     pub buf: [UBYTE; 32usize],
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUI_FrameSpec {
+    pub buf: [::core::ffi::c_char; 32usize],
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUI_RGBcolor {
+    pub red: ULONG,
+    pub green: ULONG,
+    pub blue: ULONG,
+}
+#[repr(C)]
+#[derive(Debug)]
+pub struct MUI_AlphaData {
+    pub width: LONG,
+    pub height: LONG,
+    pub dummy: [LONG; 2usize],
+    pub data: __IncompleteArrayField<LONG>,
 }
 #[repr(C)]
 #[repr(align(8))]
@@ -2679,6 +4631,56 @@ pub struct PaletteExtra {
 }
 #[repr(C)]
 #[derive(Copy, Clone)]
+pub struct timeval {
+    pub __bindgen_anon_1: timeval__bindgen_ty_1,
+    pub __bindgen_anon_2: timeval__bindgen_ty_2,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub union timeval__bindgen_ty_1 {
+    pub tv_secs: ::core::ffi::c_uint,
+    pub tv_sec: ::core::ffi::c_uint,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub union timeval__bindgen_ty_2 {
+    pub tv_micro: ::core::ffi::c_uint,
+    pub tv_usec: ::core::ffi::c_int,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct InputEvent {
+    pub ie_NextEvent: *mut InputEvent,
+    pub ie_Class: UBYTE,
+    pub ie_SubClass: UBYTE,
+    pub ie_Code: UWORD,
+    pub ie_Qualifier: UWORD,
+    pub ie_position: InputEvent__bindgen_ty_1,
+    pub ie_TimeStamp: timeval,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub union InputEvent__bindgen_ty_1 {
+    pub ie_xy: InputEvent__bindgen_ty_1__bindgen_ty_1,
+    pub ie_addr: APTR,
+    pub ie_dead: InputEvent__bindgen_ty_1__bindgen_ty_2,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct InputEvent__bindgen_ty_1__bindgen_ty_1 {
+    pub ie_x: WORD,
+    pub ie_y: WORD,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct InputEvent__bindgen_ty_1__bindgen_ty_2 {
+    pub ie_prev1DownCode: UBYTE,
+    pub ie_prev1DownQual: UBYTE,
+    pub ie_prev2DownCode: UBYTE,
+    pub ie_prev2DownQual: UBYTE,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
 pub struct Screen {
     pub NextScreen: *mut Screen,
     pub FirstWindow: *mut Window,
@@ -2918,6 +4920,14 @@ pub struct Border {
     pub Count: BYTE,
     pub XY: *mut WORD,
     pub NextBorder: *mut Border,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct IBox {
+    pub Left: WORD,
+    pub Top: WORD,
+    pub Width: WORD,
+    pub Height: WORD,
 }
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
@@ -3219,6 +5229,59 @@ pub struct MUIP_CreateFrameClippingRegion {
     pub height: LONG,
     pub clipinfo: *mut Region,
 }
+#[repr(C)]
+#[derive(Debug)]
+pub struct MUI_ImageSpec_intern {
+    _unused: [u8; 0],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct MUI_AreaData {
+    pub mad_RenderInfo: *mut MUI_RenderInfo,
+    pub mad_Background: *mut MUI_ImageSpec_intern,
+    pub mad_Font: *mut TextFont,
+    pub mad_MinMax: MUI_MinMax,
+    pub mad_Box: IBox,
+    pub mad_addleft: BYTE,
+    pub mad_addtop: BYTE,
+    pub mad_subwidth: BYTE,
+    pub mad_subheight: BYTE,
+    pub mad_Flags: ULONG,
+    pub mad_Flags2: ULONG,
+    pub mad_HorizWeight: UWORD,
+    pub mad_VertWeight: UWORD,
+    pub mad_IDCMP: ULONG,
+    pub mad_BackgroundSpec: CONST_STRPTR,
+    pub mad_FontPreset: IPTR,
+    pub mad_FrameTitle: CONST_STRPTR,
+    pub mad_InnerLeft: BYTE,
+    pub mad_InnerTop: BYTE,
+    pub mad_InnerRight: BYTE,
+    pub mad_InnerBottom: BYTE,
+    pub mad_FrameOBSOLETE: BYTE,
+    pub mad_InputMode: BYTE,
+    pub mad_ControlChar: TEXT,
+    pub mad_TitleHeightAdd: BYTE,
+    pub mad_TitleHeightBelow: BYTE,
+    pub mad_TitleHeightAbove: BYTE,
+    pub mad_Frame: IPTR,
+    pub mad_HardHeight: WORD,
+    pub mad_HardWidth: WORD,
+    pub mad_HardWidthTxt: CONST_STRPTR,
+    pub mad_HardHeightTxt: CONST_STRPTR,
+    pub mad_SelBack: *mut MUI_ImageSpec_intern,
+    pub mad_ShortHelp: CONST_STRPTR,
+    pub mad_ehn: MUI_EventHandlerNode,
+    pub mad_Timer: MUI_InputHandlerNode,
+    pub mad_Timeval: ULONG,
+    pub mad_ccn: MUI_EventHandlerNode,
+    pub mad_ContextMenu: *mut Object,
+    pub mad_ClickX: LONG,
+    pub mad_ClickY: LONG,
+    pub mad_ContextZMenu: *mut ZMenu,
+    pub mad_hiehn: MUI_EventHandlerNode,
+    pub mad_DisableCount: LONG,
+}
 pub const MUIV_InputMode_None: _bindgen_ty_4 = 0;
 pub const MUIV_InputMode_RelVerify: _bindgen_ty_4 = 1;
 pub const MUIV_InputMode_Immediate: _bindgen_ty_4 = 2;
@@ -3282,6 +5345,29 @@ pub const MUIV_Group_ActivePage_Prev: _bindgen_ty_7 = -2;
 pub const MUIV_Group_ActivePage_Next: _bindgen_ty_7 = -3;
 pub const MUIV_Group_ActivePage_Advance: _bindgen_ty_7 = -4;
 pub type _bindgen_ty_7 = ::core::ffi::c_int;
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUI_LayoutMsg {
+    pub lm_Type: ULONG,
+    pub lm_Children: *mut MinList,
+    pub lm_MinMax: MUI_MinMax,
+    pub lm_Layout: MUI_LayoutMsg__bindgen_ty_1,
+}
+#[repr(C)]
+#[repr(align(8))]
+#[derive(Debug, Copy, Clone)]
+pub struct MUI_LayoutMsg__bindgen_ty_1 {
+    pub Width: LONG,
+    pub __bindgen_padding_0: [u8; 4usize],
+    pub Height: LONG,
+    pub __bindgen_padding_1: [u8; 4usize],
+    pub priv5: ULONG,
+    pub __bindgen_padding_2: [u8; 4usize],
+    pub priv6: ULONG,
+}
+pub const MUILM_MINMAX: _bindgen_ty_8 = 1;
+pub const MUILM_LAYOUT: _bindgen_ty_8 = 2;
+pub type _bindgen_ty_8 = ::core::ffi::c_uint;
 #[repr(C)]
 #[repr(align(8))]
 #[derive(Debug, Copy, Clone)]
@@ -3884,6 +5970,15 @@ pub const MUIV_Dirlist_Status_Reading: _bindgen_ty_28 = 1;
 pub const MUIV_Dirlist_Status_Valid: _bindgen_ty_28 = 2;
 pub type _bindgen_ty_28 = ::core::ffi::c_uint;
 #[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUI_Palette_Entry {
+    pub mpe_ID: LONG,
+    pub mpe_Red: ULONG,
+    pub mpe_Green: ULONG,
+    pub mpe_Blue: ULONG,
+    pub mpe_Group: LONG,
+}
+#[repr(C)]
 #[repr(align(8))]
 #[derive(Debug, Copy, Clone)]
 pub struct MUIP_Process_Kill {
@@ -3958,6 +6053,23 @@ pub struct MUIP_PanelGroup_TogglePanel {
 pub struct MUIP_PanelGroup_GetPanelState {
     pub MethodID: ULONG,
     pub panel: *mut Object,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUI_Command {
+    pub mc_Name: *mut ::core::ffi::c_char,
+    pub mc_Template: *mut ::core::ffi::c_char,
+    pub mc_Parameters: LONG,
+    pub mc_Hook: *mut Hook,
+    pub mc_Reserved: [LONG; 5usize],
+}
+#[repr(C)]
+#[repr(align(16))]
+#[derive(Copy, Clone)]
+pub struct __dummyAreaData__ {
+    pub mnd: MUI_NotifyData,
+    pub __bindgen_padding_0: [u8; 8usize],
+    pub mad: MUI_AreaData,
 }
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
@@ -4087,10 +6199,20 @@ unsafe extern "C" {
     pub fn MUI_EndRefresh(arg1: *mut MUI_RenderInfo, arg2: ULONG);
 }
 unsafe extern "C" {
+    pub fn NewObjectA(arg1: *mut IClass, arg2: *mut UBYTE, arg3: *mut TagItem) -> APTR;
+}
+unsafe extern "C" {
+    pub fn DisposeObject(arg1: APTR);
+}
+unsafe extern "C" {
     pub fn SetAttrsA(arg1: APTR, arg2: *mut TagItem) -> IPTR;
 }
 unsafe extern "C" {
     pub fn GetAttr(arg1: ULONG, arg2: *mut Object, arg3: *mut IPTR) -> ULONG;
+}
+pub type BPTR = APTR;
+unsafe extern "C" {
+    pub fn CallHookA(hook: *mut Hook, obj: APTR, param: APTR) -> IPTR;
 }
 unsafe extern "C" {
     pub fn DoMethodA(obj: *mut Object, message: Msg) -> IPTR;
@@ -4102,7 +6224,1444 @@ unsafe extern "C" {
     pub fn CoerceMethodA(cl: *mut Class, obj: *mut Object, message: Msg) -> IPTR;
 }
 unsafe extern "C" {
-    pub fn Wait(arg1: ULONG) -> ULONG;
+    pub fn DoSuperNewTagList(
+        CLASS: *mut Class,
+        object: *mut Object,
+        gadgetInfo: *mut GadgetInfo,
+        tags: *mut TagItem,
+    ) -> IPTR;
+}
+pub const MUIV_Flexgroup_Direction_Row: _bindgen_ty_29 = 0;
+pub const MUIV_Flexgroup_Direction_Column: _bindgen_ty_29 = 1;
+pub type _bindgen_ty_29 = ::core::ffi::c_uint;
+pub const MUIV_Flexgroup_Justify_Start: _bindgen_ty_30 = 0;
+pub const MUIV_Flexgroup_Justify_End: _bindgen_ty_30 = 1;
+pub const MUIV_Flexgroup_Justify_Center: _bindgen_ty_30 = 2;
+pub const MUIV_Flexgroup_Justify_SpaceBetween: _bindgen_ty_30 = 3;
+pub const MUIV_Flexgroup_Justify_SpaceAround: _bindgen_ty_30 = 4;
+pub const MUIV_Flexgroup_Justify_SpaceEvenly: _bindgen_ty_30 = 5;
+pub type _bindgen_ty_30 = ::core::ffi::c_uint;
+pub const MUIV_Flexgroup_Align_Stretch: _bindgen_ty_31 = 0;
+pub const MUIV_Flexgroup_Align_Start: _bindgen_ty_31 = 1;
+pub const MUIV_Flexgroup_Align_End: _bindgen_ty_31 = 2;
+pub const MUIV_Flexgroup_Align_Center: _bindgen_ty_31 = 3;
+pub type _bindgen_ty_31 = ::core::ffi::c_uint;
+#[repr(C)]
+#[repr(align(8))]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Graph_GetSourceHandle {
+    pub MethodID: ULONG,
+    pub __bindgen_padding_0: [u8; 4usize],
+    pub SourceNo: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Graph_SetSourceAttrib {
+    pub MethodID: ULONG,
+    pub SourceHandle: APTR,
+    pub Attrib: ULONG,
+    pub AttribVal: IPTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_PrefsEditor_Import {
+    pub MethodID: ULONG,
+    pub filename: CONST_STRPTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_PrefsEditor_Export {
+    pub MethodID: ULONG,
+    pub filename: CONST_STRPTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_PrefsEditor_ImportFH {
+    pub MethodID: ULONG,
+    pub fh: BPTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_PrefsEditor_ExportFH {
+    pub MethodID: ULONG,
+    pub fh: BPTR,
+}
+pub const MUIV_BWin_Save_DragBarTop: _bindgen_ty_32 = 1;
+pub const MUIV_BWin_Save_AutoShow: _bindgen_ty_32 = 2;
+pub const MUIV_BWin_Save_ShowDragBar: _bindgen_ty_32 = 4;
+pub const MUIV_BWin_Save_ShowSize: _bindgen_ty_32 = 8;
+pub const MUIV_BWin_Save_ShowClose: _bindgen_ty_32 = 16;
+pub const MUIV_BWin_Save_All: _bindgen_ty_32 = 31;
+pub type _bindgen_ty_32 = ::core::ffi::c_uint;
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_BWin_AddUserItem {
+    pub MethodID: ULONG,
+    pub title: STRPTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_BWin_RemoveUserItem {
+    pub MethodID: ULONG,
+    pub id: ULONG,
+}
+pub const MUIV_BetterString_DoAction_Cut: MUIV_BetterString_DoActions = 1;
+pub const MUIV_BetterString_DoAction_Copy: MUIV_BetterString_DoActions = 2;
+pub const MUIV_BetterString_DoAction_Paste: MUIV_BetterString_DoActions = 3;
+pub const MUIV_BetterString_DoAction_SelectAll: MUIV_BetterString_DoActions = 4;
+pub const MUIV_BetterString_DoAction_SelectNone: MUIV_BetterString_DoActions = 5;
+pub const MUIV_BetterString_DoAction_Undo: MUIV_BetterString_DoActions = 6;
+pub const MUIV_BetterString_DoAction_Redo: MUIV_BetterString_DoActions = 7;
+pub const MUIV_BetterString_DoAction_Revert: MUIV_BetterString_DoActions = 8;
+pub const MUIV_BetterString_DoAction_ToggleCase: MUIV_BetterString_DoActions = 9;
+pub const MUIV_BetterString_DoAction_ToggleCaseWord: MUIV_BetterString_DoActions = 10;
+pub const MUIV_BetterString_DoAction_IncreaseNum: MUIV_BetterString_DoActions = 11;
+pub const MUIV_BetterString_DoAction_DecreaseNum: MUIV_BetterString_DoActions = 12;
+pub const MUIV_BetterString_DoAction_HexToDec: MUIV_BetterString_DoActions = 13;
+pub const MUIV_BetterString_DoAction_DecToHex: MUIV_BetterString_DoActions = 14;
+pub const MUIV_BetterString_DoAction_NextFileComp: MUIV_BetterString_DoActions = 15;
+pub const MUIV_BetterString_DoAction_PrevFileComp: MUIV_BetterString_DoActions = 16;
+pub const MUIV_BetterString_DoAction_Delete: MUIV_BetterString_DoActions = 17;
+pub type MUIV_BetterString_DoActions = ::core::ffi::c_uint;
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_BetterString_Insert {
+    pub MethodID: ULONG,
+    pub text: STRPTR,
+    pub pos: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_BetterString_ClearSelected {
+    pub MethodID: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_BetterString_FileNameStart {
+    pub MethodID: ULONG,
+    pub buffer: STRPTR,
+    pub pos: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_BetterString_DoAction {
+    pub MethodID: ULONG,
+    pub action: MUIV_BetterString_DoActions,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Busy_Move {
+    pub MethodID: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Calltips_SetRectangle {
+    pub id: ULONG,
+    pub MinX: LONG,
+    pub MinY: LONG,
+    pub MaxX: LONG,
+    pub MaxY: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Lamp_SetRGB {
+    pub methodid: ULONG,
+    pub red: ULONG,
+    pub green: ULONG,
+    pub blue: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIS_Listtree_TreeNode {
+    pub tn_Private1: SIPTR,
+    pub tn_Private2: SIPTR,
+    pub tn_Name: STRPTR,
+    pub tn_Flags: UWORD,
+    pub tn_User: APTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIS_Listtree_TestPos_Result {
+    pub tpr_TreeNode: APTR,
+    pub tpr_Flags: UWORD,
+    pub tpr_ListEntry: LONG,
+    pub tpr_ListFlags: UWORD,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Listtree_Insert {
+    pub MethodID: ULONG,
+    pub Name: STRPTR,
+    pub User: APTR,
+    pub ListNode: APTR,
+    pub PrevNode: APTR,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Listtree_GetEntry {
+    pub MethodID: ULONG,
+    pub Node: APTR,
+    pub Position: LONG,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Listtree_GetNr {
+    pub MethodID: ULONG,
+    pub TreeNode: APTR,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Listtree_Remove {
+    pub MethodID: ULONG,
+    pub ListNode: APTR,
+    pub TreeNode: APTR,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Listtree_Rename {
+    pub MethodID: ULONG,
+    pub TreeNode: APTR,
+    pub NewName: STRPTR,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Listtree_Open {
+    pub MethodID: ULONG,
+    pub ListNode: APTR,
+    pub TreeNode: APTR,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Listtree_Close {
+    pub MethodID: ULONG,
+    pub ListNode: APTR,
+    pub TreeNode: APTR,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Listtree_TestPos {
+    pub MethodID: ULONG,
+    pub X: LONG,
+    pub Y: LONG,
+    pub Result: APTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Listtree_SetDropMark {
+    pub MethodID: ULONG,
+    pub Entry: LONG,
+    pub Values: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Listtree_FindName {
+    pub MethodID: ULONG,
+    pub ListNode: APTR,
+    pub Name: STRPTR,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUI_NList_TestPos_Result {
+    pub entry: LONG,
+    pub column: WORD,
+    pub flags: UWORD,
+    pub xoffset: WORD,
+    pub yoffset: WORD,
+    pub preparse: WORD,
+    pub char_number: WORD,
+    pub char_xoffset: WORD,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUI_NList_GetEntryInfo {
+    pub pos: LONG,
+    pub line: LONG,
+    pub entry_pos: LONG,
+    pub entry: APTR,
+    pub wrapcol: LONG,
+    pub charpos: LONG,
+    pub charlen: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUI_NList_GetSelectInfo {
+    pub start: LONG,
+    pub end: LONG,
+    pub num: LONG,
+    pub start_column: LONG,
+    pub end_column: LONG,
+    pub start_pos: LONG,
+    pub end_pos: LONG,
+    pub vstart: LONG,
+    pub vend: LONG,
+    pub vnum: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_Clear {
+    pub MethodID: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_CreateImage {
+    pub MethodID: ULONG,
+    pub obj: *mut Object,
+    pub flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_DeleteImage {
+    pub MethodID: ULONG,
+    pub listimg: APTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_Exchange {
+    pub MethodID: ULONG,
+    pub pos1: LONG,
+    pub pos2: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_GetEntry {
+    pub MethodID: ULONG,
+    pub pos: LONG,
+    pub entry: *mut APTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_Insert {
+    pub MethodID: ULONG,
+    pub entries: *mut APTR,
+    pub count: LONG,
+    pub pos: LONG,
+    pub flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_InsertSingle {
+    pub MethodID: ULONG,
+    pub entry: APTR,
+    pub pos: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_Jump {
+    pub MethodID: ULONG,
+    pub pos: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_Move {
+    pub MethodID: ULONG,
+    pub from: LONG,
+    pub to: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_NextSelected {
+    pub MethodID: ULONG,
+    pub pos: *mut LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_Redraw {
+    pub MethodID: ULONG,
+    pub pos: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_Remove {
+    pub MethodID: ULONG,
+    pub pos: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_Select {
+    pub MethodID: ULONG,
+    pub pos: LONG,
+    pub seltype: LONG,
+    pub state: *mut LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_Sort {
+    pub MethodID: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_TestPos {
+    pub MethodID: ULONG,
+    pub x: LONG,
+    pub y: LONG,
+    pub res: *mut MUI_NList_TestPos_Result,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_CopyToClip {
+    pub MethodID: ULONG,
+    pub pos: LONG,
+    pub clipnum: ULONG,
+    pub entries: *mut APTR,
+    pub hook: *mut Hook,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_UseImage {
+    pub MethodID: ULONG,
+    pub obj: *mut Object,
+    pub imgnum: LONG,
+    pub flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_ReplaceSingle {
+    pub MethodID: ULONG,
+    pub entry: APTR,
+    pub pos: LONG,
+    pub wrapcol: LONG,
+    pub align: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_InsertWrap {
+    pub MethodID: ULONG,
+    pub entries: *mut APTR,
+    pub count: LONG,
+    pub pos: LONG,
+    pub wrapcol: LONG,
+    pub align: LONG,
+    pub flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_InsertSingleWrap {
+    pub MethodID: ULONG,
+    pub entry: APTR,
+    pub pos: LONG,
+    pub wrapcol: LONG,
+    pub align: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_GetEntryInfo {
+    pub MethodID: ULONG,
+    pub res: *mut MUI_NList_GetEntryInfo,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_QueryBeginning {
+    pub MethodID: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_GetSelectInfo {
+    pub MethodID: ULONG,
+    pub res: *mut MUI_NList_GetSelectInfo,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_CopyTo {
+    pub MethodID: ULONG,
+    pub pos: LONG,
+    pub filename: *mut ::core::ffi::c_char,
+    pub result: *mut APTR,
+    pub entries: *mut APTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_DropType {
+    pub MethodID: ULONG,
+    pub pos: *mut LONG,
+    pub type_: *mut LONG,
+    pub minx: LONG,
+    pub maxx: LONG,
+    pub miny: LONG,
+    pub maxy: LONG,
+    pub mousex: LONG,
+    pub mousey: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_DropDraw {
+    pub MethodID: ULONG,
+    pub pos: LONG,
+    pub type_: LONG,
+    pub minx: LONG,
+    pub maxx: LONG,
+    pub miny: LONG,
+    pub maxy: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_RedrawEntry {
+    pub MethodID: ULONG,
+    pub entry: APTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_DoMethod {
+    pub MethodID: ULONG,
+    pub pos: LONG,
+    pub DestObj: APTR,
+    pub FollowParams: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_ColWidth {
+    pub MethodID: ULONG,
+    pub col: LONG,
+    pub width: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_ContextMenuBuild {
+    pub MethodID: ULONG,
+    pub mx: LONG,
+    pub my: LONG,
+    pub pos: LONG,
+    pub column: LONG,
+    pub flags: LONG,
+    pub ontop: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_DropEntryDrawErase {
+    pub MethodID: ULONG,
+    pub type_: LONG,
+    pub drawpos: LONG,
+    pub erasepos: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_ColToColumn {
+    pub MethodID: ULONG,
+    pub col: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_ColumnToCol {
+    pub MethodID: ULONG,
+    pub column: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_Sort2 {
+    pub MethodID: ULONG,
+    pub sort_type: LONG,
+    pub sort_type_add: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_PrevSelected {
+    pub MethodID: ULONG,
+    pub pos: *mut LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_SetColumnCol {
+    pub MethodID: ULONG,
+    pub column: LONG,
+    pub col: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_Sort3 {
+    pub MethodID: ULONG,
+    pub sort_type: LONG,
+    pub sort_type_add: LONG,
+    pub which: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_GetPos {
+    pub MethodID: ULONG,
+    pub entry: APTR,
+    pub pos: *mut LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_SelectChange {
+    pub MethodID: ULONG,
+    pub pos: LONG,
+    pub state: LONG,
+    pub flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_Construct {
+    pub MethodID: ULONG,
+    pub entry: APTR,
+    pub pool: APTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_Destruct {
+    pub MethodID: ULONG,
+    pub entry: APTR,
+    pub pool: APTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_Compare {
+    pub MethodID: ULONG,
+    pub entry1: APTR,
+    pub entry2: APTR,
+    pub sort_type1: LONG,
+    pub sort_type2: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_Display {
+    pub MethodID: ULONG,
+    pub entry: APTR,
+    pub entry_pos: LONG,
+    pub strings: *mut STRPTR,
+    pub preparses: *mut STRPTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_GoActive {
+    pub MethodID: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_GoInactive {
+    pub MethodID: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NList_SetActive {
+    pub MethodID: ULONG,
+    pub pos: SIPTR,
+    pub flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListview_SetScrollers {
+    pub MethodID: ULONG,
+    pub scrollers: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NFloattext_GetEntry {
+    pub MethodID: ULONG,
+    pub pos: LONG,
+    pub entry: *mut APTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUI_NListtree_TreeNode {
+    pub tn_Node: MinNode,
+    pub tn_Name: STRPTR,
+    pub tn_Flags: UWORD,
+    pub tn_User: APTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUI_NListtree_TestPos_Result {
+    pub tpr_TreeNode: *mut MUI_NListtree_TreeNode,
+    pub tpr_Type: UWORD,
+    pub tpr_ListEntry: LONG,
+    pub tpr_ListFlags: UWORD,
+    pub tpr_Column: WORD,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_Open {
+    pub MethodID: ULONG,
+    pub ListNode: *mut MUI_NListtree_TreeNode,
+    pub TreeNode: *mut MUI_NListtree_TreeNode,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_Close {
+    pub MethodID: ULONG,
+    pub ListNode: *mut MUI_NListtree_TreeNode,
+    pub TreeNode: *mut MUI_NListtree_TreeNode,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_Insert {
+    pub MethodID: ULONG,
+    pub Name: STRPTR,
+    pub User: APTR,
+    pub ListNode: *mut MUI_NListtree_TreeNode,
+    pub PrevNode: *mut MUI_NListtree_TreeNode,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_Remove {
+    pub MethodID: ULONG,
+    pub ListNode: *mut MUI_NListtree_TreeNode,
+    pub TreeNode: *mut MUI_NListtree_TreeNode,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_Clear {
+    pub MethodID: ULONG,
+    pub ListNode: *mut MUI_NListtree_TreeNode,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_FindName {
+    pub MethodID: ULONG,
+    pub ListNode: *mut MUI_NListtree_TreeNode,
+    pub Name: STRPTR,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_FindUserData {
+    pub MethodID: ULONG,
+    pub ListNode: *mut MUI_NListtree_TreeNode,
+    pub User: APTR,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_GetEntry {
+    pub MethodID: ULONG,
+    pub Node: *mut MUI_NListtree_TreeNode,
+    pub Position: LONG,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_GetNr {
+    pub MethodID: ULONG,
+    pub TreeNode: *mut MUI_NListtree_TreeNode,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_Move {
+    pub MethodID: ULONG,
+    pub OldListNode: *mut MUI_NListtree_TreeNode,
+    pub OldTreeNode: *mut MUI_NListtree_TreeNode,
+    pub NewListNode: *mut MUI_NListtree_TreeNode,
+    pub NewTreeNode: *mut MUI_NListtree_TreeNode,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_Exchange {
+    pub MethodID: ULONG,
+    pub ListNode1: *mut MUI_NListtree_TreeNode,
+    pub TreeNode1: *mut MUI_NListtree_TreeNode,
+    pub ListNode2: *mut MUI_NListtree_TreeNode,
+    pub TreeNode2: *mut MUI_NListtree_TreeNode,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_Rename {
+    pub MethodID: ULONG,
+    pub TreeNode: *mut MUI_NListtree_TreeNode,
+    pub NewName: STRPTR,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_Sort {
+    pub MethodID: ULONG,
+    pub ListNode: *mut MUI_NListtree_TreeNode,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_TestPos {
+    pub MethodID: ULONG,
+    pub X: LONG,
+    pub Y: LONG,
+    pub Result: APTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_Redraw {
+    pub MethodID: ULONG,
+    pub TreeNode: *mut MUI_NListtree_TreeNode,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_Select {
+    pub MethodID: ULONG,
+    pub TreeNode: *mut MUI_NListtree_TreeNode,
+    pub SelType: LONG,
+    pub SelFlags: LONG,
+    pub State: *mut LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_NextSelected {
+    pub MethodID: ULONG,
+    pub TreeNode: *mut *mut MUI_NListtree_TreeNode,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_MultiTest {
+    pub MethodID: ULONG,
+    pub TreeNode: *mut MUI_NListtree_TreeNode,
+    pub SelType: LONG,
+    pub SelFlags: LONG,
+    pub CurrType: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_Copy {
+    pub MethodID: ULONG,
+    pub SourceListNode: *mut MUI_NListtree_TreeNode,
+    pub SourceTreeNode: *mut MUI_NListtree_TreeNode,
+    pub DestListNode: *mut MUI_NListtree_TreeNode,
+    pub DestTreeNode: *mut MUI_NListtree_TreeNode,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_InsertStruct {
+    pub MethodID: ULONG,
+    pub Name: STRPTR,
+    pub User: APTR,
+    pub Delimiter: STRPTR,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_Active {
+    pub MethodID: ULONG,
+    pub Pos: LONG,
+    pub ActiveNode: *mut MUI_NListtree_TreeNode,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_DoubleClick {
+    pub MethodID: ULONG,
+    pub TreeNode: *mut MUI_NListtree_TreeNode,
+    pub Entry: LONG,
+    pub Column: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_PrevSelected {
+    pub MethodID: ULONG,
+    pub TreeNode: *mut *mut MUI_NListtree_TreeNode,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_CopyToClip {
+    pub MethodID: ULONG,
+    pub TreeNode: *mut MUI_NListtree_TreeNode,
+    pub Pos: LONG,
+    pub Unit: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_DropType {
+    pub MethodID: ULONG,
+    pub Pos: *mut LONG,
+    pub Type: *mut LONG,
+    pub MinX: LONG,
+    pub MaxX: LONG,
+    pub MinY: LONG,
+    pub MaxY: LONG,
+    pub MouseX: LONG,
+    pub MouseY: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_DropDraw {
+    pub MethodID: ULONG,
+    pub Pos: LONG,
+    pub Type: LONG,
+    pub MinX: LONG,
+    pub MaxX: LONG,
+    pub MinY: LONG,
+    pub MaxY: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_Construct {
+    pub MethodID: ULONG,
+    pub Name: STRPTR,
+    pub UserData: APTR,
+    pub MemPool: APTR,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_Destruct {
+    pub MethodID: ULONG,
+    pub Name: STRPTR,
+    pub UserData: APTR,
+    pub MemPool: APTR,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_Display {
+    pub MethodID: ULONG,
+    pub TreeNode: *mut MUI_NListtree_TreeNode,
+    pub EntryPos: LONG,
+    pub Array: *mut STRPTR,
+    pub Preparse: *mut STRPTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_Compare {
+    pub MethodID: ULONG,
+    pub TreeNode1: *mut MUI_NListtree_TreeNode,
+    pub TreeNode2: *mut MUI_NListtree_TreeNode,
+    pub SortType: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_CloseMessage {
+    pub HookID: ULONG,
+    pub TreeNode: *mut MUI_NListtree_TreeNode,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_CompareMessage {
+    pub HookID: ULONG,
+    pub TreeNode1: *mut MUI_NListtree_TreeNode,
+    pub TreeNode2: *mut MUI_NListtree_TreeNode,
+    pub SortType: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_ConstructMessage {
+    pub HookID: ULONG,
+    pub Name: STRPTR,
+    pub UserData: APTR,
+    pub MemPool: APTR,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_DestructMessage {
+    pub HookID: ULONG,
+    pub Name: STRPTR,
+    pub UserData: APTR,
+    pub MemPool: APTR,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_DisplayMessage {
+    pub HookID: ULONG,
+    pub TreeNode: *mut MUI_NListtree_TreeNode,
+    pub EntryPos: LONG,
+    pub Array: *mut STRPTR,
+    pub Preparse: *mut STRPTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_CopyToClipMessage {
+    pub HookID: ULONG,
+    pub TreeNode: *mut MUI_NListtree_TreeNode,
+    pub Pos: LONG,
+    pub Unit: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_FindNameMessage {
+    pub HookID: ULONG,
+    pub Name: STRPTR,
+    pub NodeName: STRPTR,
+    pub UserData: APTR,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_FindUserDataMessage {
+    pub HookID: ULONG,
+    pub User: APTR,
+    pub UserData: APTR,
+    pub NodeName: STRPTR,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_OpenMessage {
+    pub HookID: ULONG,
+    pub TreeNode: *mut MUI_NListtree_TreeNode,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_NListtree_MultiTestMessage {
+    pub HookID: ULONG,
+    pub TreeNode: *mut MUI_NListtree_TreeNode,
+    pub SelType: LONG,
+    pub SelFlags: LONG,
+    pub CurrType: LONG,
+}
+#[repr(C)]
+#[derive(Debug)]
+pub struct MUI_RawimageData {
+    pub ri_Width: ULONG,
+    pub ri_Height: ULONG,
+    pub ri_Format: ULONG,
+    pub ri_Size: ULONG,
+    pub ri_Data: __IncompleteArrayField<ULONG>,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TextEditor_ARexxCmd {
+    pub MethodID: ULONG,
+    pub command: STRPTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TextEditor_BlockInfo {
+    pub MethodID: ULONG,
+    pub startx: *mut LONG,
+    pub starty: *mut LONG,
+    pub stopx: *mut LONG,
+    pub stopy: *mut LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TextEditor_ClearText {
+    pub MethodID: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TextEditor_ExportBlock {
+    pub MethodID: ULONG,
+    pub flags: ULONG,
+    pub startx: LONG,
+    pub starty: LONG,
+    pub stopx: LONG,
+    pub stopy: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TextEditor_ExportText {
+    pub MethodID: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TextEditor_HandleError {
+    pub MethodID: ULONG,
+    pub errorcode: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TextEditor_InsertText {
+    pub MethodID: ULONG,
+    pub text: STRPTR,
+    pub pos: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TextEditor_Replace {
+    pub MethodID: ULONG,
+    pub NewString: STRPTR,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TextEditor_Search {
+    pub MethodID: ULONG,
+    pub SearchString: STRPTR,
+    pub Flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TextEditor_MarkText {
+    pub MethodID: ULONG,
+    pub start_crsr_x: LONG,
+    pub start_crsr_y: LONG,
+    pub stop_crsr_x: LONG,
+    pub stop_crsr_y: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TextEditor_QueryKeyAction {
+    pub MethodID: ULONG,
+    pub keyAction: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TextEditor_SetBlock {
+    pub MethodID: ULONG,
+    pub startx: LONG,
+    pub starty: LONG,
+    pub stopx: LONG,
+    pub stopy: LONG,
+    pub operation: ULONG,
+    pub value: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TextEditor_Keybinding {
+    pub code: UWORD,
+    pub qualifier: ULONG,
+    pub action: UWORD,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TheBar_AddButton {
+    pub MethodID: IPTR,
+    pub button: *mut MUIS_TheBar_Button,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TheBar_AddSpacer {
+    pub MethodID: IPTR,
+    pub ID: IPTR,
+    pub type_: IPTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TheBar_GetObject {
+    pub MethodID: IPTR,
+    pub ID: IPTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TheBar_DoOnButton {
+    pub MethodID: IPTR,
+    pub ID: IPTR,
+    pub method: IPTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TheBar_SetAttr {
+    pub MethodID: IPTR,
+    pub ID: IPTR,
+    pub attr: Tag,
+    pub value: IPTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TheBar_GetAttr {
+    pub MethodID: IPTR,
+    pub ID: IPTR,
+    pub attr: Tag,
+    pub storage: *mut IPTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TheBar_Sort {
+    pub MethodID: IPTR,
+    pub obj: [LONG; 1usize],
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TheBar_Remove {
+    pub MethodID: IPTR,
+    pub ID: IPTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TheBar_GetDragImage {
+    pub MethodID: IPTR,
+    pub horiz: IPTR,
+    pub flags: IPTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TheBar_Notify {
+    pub MethodID: IPTR,
+    pub ID: IPTR,
+    pub attr: Tag,
+    pub value: IPTR,
+    pub dest: *mut Object,
+    pub followParams: IPTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TheBar_KillNotify {
+    pub MethodID: IPTR,
+    pub ID: IPTR,
+    pub attr: Tag,
+    pub dest: *mut Object,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TheBar_NoNotifySetAttr {
+    pub MethodID: IPTR,
+    pub ID: IPTR,
+    pub attr: Tag,
+    pub value: IPTR,
+}
+pub const MUIV_TheBar_ViewMode_TextGfx: _bindgen_ty_33 = 0;
+pub const MUIV_TheBar_ViewMode_Gfx: _bindgen_ty_33 = 1;
+pub const MUIV_TheBar_ViewMode_Text: _bindgen_ty_33 = 2;
+pub const MUIV_TheBar_ViewMode_Last: _bindgen_ty_33 = 3;
+pub type _bindgen_ty_33 = ::core::ffi::c_uint;
+pub const MUIV_TheBar_LabelPos_Bottom: _bindgen_ty_34 = 0;
+pub const MUIV_TheBar_LabelPos_Top: _bindgen_ty_34 = 1;
+pub const MUIV_TheBar_LabelPos_Right: _bindgen_ty_34 = 2;
+pub const MUIV_TheBar_LabelPos_Left: _bindgen_ty_34 = 3;
+pub const MUIV_TheBar_LabelPos_Last: _bindgen_ty_34 = 4;
+pub type _bindgen_ty_34 = ::core::ffi::c_uint;
+pub const MUIV_TheBar_BarPos_Left: _bindgen_ty_35 = 0;
+pub const MUIV_TheBar_BarPos_Center: _bindgen_ty_35 = 1;
+pub const MUIV_TheBar_BarPos_Right: _bindgen_ty_35 = 2;
+pub const MUIV_TheBar_BarPos_Last: _bindgen_ty_35 = 3;
+pub type _bindgen_ty_35 = ::core::ffi::c_uint;
+pub const MUIV_TheBar_RemoveSpacers_Bar: _bindgen_ty_36 = 1;
+pub const MUIV_TheBar_RemoveSpacers_Button: _bindgen_ty_36 = 2;
+pub const MUIV_TheBar_RemoveSpacers_Image: _bindgen_ty_36 = 4;
+pub const MUIV_TheBar_RemoveSpacers_All: _bindgen_ty_36 = 7;
+pub type _bindgen_ty_36 = ::core::ffi::c_uint;
+pub const MUIV_TheBar_Precision_GUI: _bindgen_ty_37 = 0;
+pub const MUIV_TheBar_Precision_Icon: _bindgen_ty_37 = 1;
+pub const MUIV_TheBar_Precision_Image: _bindgen_ty_37 = 2;
+pub const MUIV_TheBar_Precision_Exact: _bindgen_ty_37 = 3;
+pub const MUIV_TheBar_Precision_Last: _bindgen_ty_37 = 4;
+pub type _bindgen_ty_37 = ::core::ffi::c_uint;
+pub const MUIV_TheBar_DisMode_Shape: _bindgen_ty_38 = 0;
+pub const MUIV_TheBar_DisMode_Grid: _bindgen_ty_38 = 1;
+pub const MUIV_TheBar_DisMode_FullGrid: _bindgen_ty_38 = 2;
+pub const MUIV_TheBar_DisMode_Sunny: _bindgen_ty_38 = 3;
+pub const MUIV_TheBar_DisMode_Blend: _bindgen_ty_38 = 4;
+pub const MUIV_TheBar_DisMode_BlendGrey: _bindgen_ty_38 = 5;
+pub const MUIV_TheBar_DisMode_Last: _bindgen_ty_38 = 6;
+pub type _bindgen_ty_38 = ::core::ffi::c_uint;
+pub const MUIV_TheBar_SpacersSize_Quarter: _bindgen_ty_39 = 0;
+pub const MUIV_TheBar_SpacersSize_Half: _bindgen_ty_39 = 1;
+pub const MUIV_TheBar_SpacersSize_One: _bindgen_ty_39 = 2;
+pub const MUIV_TheBar_SpacersSize_None: _bindgen_ty_39 = 3;
+pub const MUIV_TheBar_SpacersSize_OnePoint: _bindgen_ty_39 = 4;
+pub const MUIV_TheBar_SpacersSize_TwoPoint: _bindgen_ty_39 = 5;
+pub const MUIV_TheBar_SpacersSize_Last: _bindgen_ty_39 = 6;
+pub type _bindgen_ty_39 = ::core::ffi::c_uint;
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIS_TheBar_Brush {
+    pub data: APTR,
+    pub dataWidth: UWORD,
+    pub dataHeight: UWORD,
+    pub dataTotalWidth: UWORD,
+    pub left: UWORD,
+    pub top: UWORD,
+    pub width: UWORD,
+    pub height: UWORD,
+    pub colors: *mut ULONG,
+    pub numColors: ULONG,
+    pub trColor: ULONG,
+    pub compressedSize: ULONG,
+    pub flags: ULONG,
+    pub reserved: [ULONG; 4usize],
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIS_TheBar_Strip {
+    pub normalBM: *mut BitMap,
+    pub greyBM: *mut BitMap,
+    pub mask: *mut BitMap,
+    pub snormalBM: *mut BitMap,
+    pub sgreyBM: *mut BitMap,
+    pub smask: *mut BitMap,
+    pub dnormalBM: *mut BitMap,
+    pub dgreyBM: *mut BitMap,
+    pub dmask: *mut BitMap,
+    pub nchunky: *mut UBYTE,
+    pub gchunky: *mut UBYTE,
+    pub snchunky: *mut UBYTE,
+    pub sgchunky: *mut UBYTE,
+    pub dnchunky: *mut UBYTE,
+    pub dgchunky: *mut UBYTE,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIS_TheBar_Button {
+    pub img: ULONG,
+    pub ID: ULONG,
+    pub text: *const ::core::ffi::c_char,
+    pub help: *const ::core::ffi::c_char,
+    pub flags: ULONG,
+    pub exclude: ULONG,
+    pub _class: *mut IClass,
+    pub obj: *mut Object,
+}
+pub const MUIV_TheBar_ButtonFlag_NoClick: _bindgen_ty_41 = 1;
+pub const MUIV_TheBar_ButtonFlag_Immediate: _bindgen_ty_41 = 2;
+pub const MUIV_TheBar_ButtonFlag_Toggle: _bindgen_ty_41 = 4;
+pub const MUIV_TheBar_ButtonFlag_Disabled: _bindgen_ty_41 = 8;
+pub const MUIV_TheBar_ButtonFlag_Selected: _bindgen_ty_41 = 16;
+pub const MUIV_TheBar_ButtonFlag_Sleep: _bindgen_ty_41 = 32;
+pub const MUIV_TheBar_ButtonFlag_Hide: _bindgen_ty_41 = 64;
+pub type _bindgen_ty_41 = ::core::ffi::c_uint;
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIS_TheBar_DragImage {
+    pub width: ULONG,
+    pub height: ULONG,
+    pub bitMap: *mut BitMap,
+    pub di: *mut MUI_DragImage,
+    pub dummy: [ULONG; 8usize],
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIS_TheBar_Appearance {
+    pub viewMode: ULONG,
+    pub flags: ULONG,
+    pub labelPos: ULONG,
+    pub dummy: [ULONG; 2usize],
+}
+pub const MUIV_TheBar_Appearance_Borderless: _bindgen_ty_42 = 1;
+pub const MUIV_TheBar_Appearance_Raised: _bindgen_ty_42 = 2;
+pub const MUIV_TheBar_Appearance_Sunny: _bindgen_ty_42 = 4;
+pub const MUIV_TheBar_Appearance_Scaled: _bindgen_ty_42 = 8;
+pub const MUIV_TheBar_Appearance_BarSpacer: _bindgen_ty_42 = 16;
+pub const MUIV_TheBar_Appearance_EnableKeys: _bindgen_ty_42 = 32;
+pub type _bindgen_ty_42 = ::core::ffi::c_uint;
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_TheButton_SendNotify {
+    pub MethodID: ULONG,
+    pub notify: APTR,
+    pub trigVal: ULONG,
+}
+pub const MUIV_TheButton_ViewMode_TextGfx: _bindgen_ty_43 = 0;
+pub const MUIV_TheButton_ViewMode_Gfx: _bindgen_ty_43 = 1;
+pub const MUIV_TheButton_ViewMode_Text: _bindgen_ty_43 = 2;
+pub const MUIV_TheButton_ViewMode_Last: _bindgen_ty_43 = 3;
+pub type _bindgen_ty_43 = ::core::ffi::c_uint;
+pub const MUIV_TheButton_LabelPos_Bottom: _bindgen_ty_44 = 0;
+pub const MUIV_TheButton_LabelPos_Top: _bindgen_ty_44 = 1;
+pub const MUIV_TheButton_LabelPos_Right: _bindgen_ty_44 = 2;
+pub const MUIV_TheButton_LabelPos_Left: _bindgen_ty_44 = 3;
+pub const MUIV_TheButton_LabelPos_Last: _bindgen_ty_44 = 4;
+pub type _bindgen_ty_44 = ::core::ffi::c_uint;
+pub const MUIV_TheButton_Spacer_None: _bindgen_ty_45 = 0;
+pub const MUIV_TheButton_Spacer_Bar: _bindgen_ty_45 = 1;
+pub const MUIV_TheButton_Spacer_Button: _bindgen_ty_45 = 2;
+pub const MUIV_TheButton_Spacer_Image: _bindgen_ty_45 = 3;
+pub const MUIV_TheButton_Spacer_DragBar: _bindgen_ty_45 = 4;
+pub type _bindgen_ty_45 = ::core::ffi::c_uint;
+pub const MUIV_TheButton_FrameStyle_Recessed: _bindgen_ty_46 = 0;
+pub const MUIV_TheButton_FrameStyle_Normal: _bindgen_ty_46 = 1;
+pub type _bindgen_ty_46 = ::core::ffi::c_uint;
+pub const MUIV_TheButton_Event_IntuiTicks: _bindgen_ty_47 = 0;
+pub const MUIV_TheButton_Event_MouseMove: _bindgen_ty_47 = 1;
+pub const MUIV_TheButton_Event_MouseObject: _bindgen_ty_47 = 2;
+pub const MUIV_TheButton_Event_Last: _bindgen_ty_47 = 3;
+pub type _bindgen_ty_47 = ::core::ffi::c_uint;
+pub const MUIV_TheButton_Precision_GUI: _bindgen_ty_48 = 0;
+pub const MUIV_TheButton_Precision_Icon: _bindgen_ty_48 = 1;
+pub const MUIV_TheButton_Precision_Image: _bindgen_ty_48 = 2;
+pub const MUIV_TheButton_Precision_Exact: _bindgen_ty_48 = 3;
+pub const MUIV_TheButton_Precision_Last: _bindgen_ty_48 = 4;
+pub type _bindgen_ty_48 = ::core::ffi::c_uint;
+pub const MUIV_TheButton_DisMode_Shape: _bindgen_ty_49 = 0;
+pub const MUIV_TheButton_DisMode_Grid: _bindgen_ty_49 = 1;
+pub const MUIV_TheButton_DisMode_FullGrid: _bindgen_ty_49 = 2;
+pub const MUIV_TheButton_DisMode_Sunny: _bindgen_ty_49 = 3;
+pub const MUIV_TheButton_DisMode_Blend: _bindgen_ty_49 = 4;
+pub const MUIV_TheButton_DisMode_BlendGrey: _bindgen_ty_49 = 5;
+pub const MUIV_TheButton_DisMode_Last: _bindgen_ty_49 = 6;
+pub type _bindgen_ty_49 = ::core::ffi::c_uint;
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Toolbar_CheckNotify {
+    pub MethodID: ULONG,
+    pub TrigButton: ULONG,
+    pub TrigAttr: ULONG,
+    pub TrigValue: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Toolbar_Edge {
+    pub MethodID: ULONG,
+    pub Button: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Toolbar_KillNotify {
+    pub MethodID: ULONG,
+    pub TrigButton: ULONG,
+    pub TrigAttr: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Toolbar_KillNotifyObj {
+    pub MethodID: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Toolbar_MultiSet {
+    pub MethodID: ULONG,
+    pub Flag: ULONG,
+    pub Value: ULONG,
+    pub Button: LONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Toolbar_Notify {
+    pub MethodID: ULONG,
+    pub TrigButton: ULONG,
+    pub TrigAttr: ULONG,
+    pub TrigValue: ULONG,
+    pub DestObj: *mut Object,
+    pub FollowParams: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Toolbar_Redraw {
+    pub MethodID: ULONG,
+    pub Changes: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Toolbar_ReloadImages {
+    pub MethodID: ULONG,
+    pub Normal: STRPTR,
+    pub Select: STRPTR,
+    pub Ghost: STRPTR,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Toolbar_Set {
+    pub MethodID: ULONG,
+    pub Button: ULONG,
+    pub Flag: ULONG,
+    pub Value: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Toolbar_Description {
+    pub Type: UBYTE,
+    pub Key: UBYTE,
+    pub Flags: UWORD,
+    pub ToolText: STRPTR,
+    pub HelpString: STRPTR,
+    pub MutualExclude: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Urltext_OpenURL {
+    pub MethodID: ULONG,
+    pub flags: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct MUIP_Urltext_Copy {
+    pub MethodID: ULONG,
+    pub unit: ULONG,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct GadgetInfo {
+    pub _address: u8,
 }
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
@@ -4116,6 +7675,16 @@ pub struct collTable {
 }
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
+pub struct MUI_NotifyAttributes {
+    pub _address: u8,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
 pub struct MUI_FrameCharacteristics {
+    pub _address: u8,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct ZMenu {
     pub _address: u8,
 }
