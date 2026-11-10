@@ -101,10 +101,13 @@ struct MUI_FrameCharacteristics
     BOOL has_rounded_corners;  /* TRUE if frame has rounded corners */
 };
 
+/* storage belongs to the caller and must outlive use of the returned frame.
+ * Configurable frames are resolved there; fixed frames can return static data. */
 const struct ZuneFrameGfx *zune_zframe_get(Object *obj,
-    const struct MUI_FrameSpec_intern *frameSpec);
+    const struct MUI_FrameSpec_intern *frameSpec, struct ZuneFrameGfx *storage);
 const struct ZuneFrameGfx *zune_zframe_get_with_state(Object *obj,
-    const struct MUI_FrameSpec_intern *frameSpec, UWORD state);
+    const struct MUI_FrameSpec_intern *frameSpec, UWORD state,
+    struct ZuneFrameGfx *storage);
 
 BOOL zune_frame_intern_to_spec(const struct MUI_FrameSpec_intern *intern,
     STRPTR spec);

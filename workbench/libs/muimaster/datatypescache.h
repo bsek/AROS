@@ -54,6 +54,13 @@ struct dt_node
     struct BackFillInfo *bfi;
     UBYTE mask;
     UWORD mode;
+#ifdef __AROS__
+    /* Optional decortheme 2.1 instance for a decorator System/Config. The
+     * cache node owns these; legacy prop.config themes still work without. */
+    struct Library *decorthemebase;
+    struct DecorTheme *scrollbar_theme;
+    struct DecorThemeScreen *scrollbar_screen;
+#endif
     struct NewImage *img_verticalcontainer;
     struct NewImage *img_verticalknob;
     struct NewImage *img_horizontalcontainer;

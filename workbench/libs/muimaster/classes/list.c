@@ -27,6 +27,7 @@
 #include "textengine.h"
 #include "listimage.h"
 #include "prefs.h"
+#include "datatypescache.h"
 
 /****** List.mui/MUIC_List ************
 *
@@ -2891,6 +2892,9 @@ IPTR List__OM_GET(struct IClass *cl, Object *obj, struct opGet *msg)
     case MUIA_Listview_DragType:
         STORE = data->drag_type;
         return 1;
+    case MUIA_List_ListArea:
+        STORE = (IPTR) data->area;
+        return 1;
     }
 
     if (DoSuperMethodA(cl, obj, (Msg) msg))
@@ -4879,6 +4883,7 @@ static IPTR List__MUIM_CreateDragImage(struct IClass *cl, Object *obj,
     WORD width, height, left, top;
     struct MUI_DragImage *img = NULL;
     const struct ZuneFrameGfx *zframe;
+    struct ZuneFrameGfx zframe_storage;
     LONG depth;
 
     /* If entries aren't draggable, allow the list as a whole to be */
@@ -4911,7 +4916,7 @@ static IPTR List__MUIM_CreateDragImage(struct IClass *cl, Object *obj,
     {
         /* Get drag frame */
         zframe = zune_zframe_get(obj,
-            &muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_Drag]);
+            &muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_Drag], &zframe_storage);
 
         /* Allocate drag image buffer */
         img->width = width + zframe->ileft + zframe->iright;
@@ -4933,7 +4938,10 @@ static IPTR List__MUIM_CreateDragImage(struct IClass *cl, Object *obj,
             /* Render frame */
             struct RastPort *rp_save = muiRenderInfo(obj)->mri_RastPort;
             muiRenderInfo(obj)->mri_RastPort = &temprp;
-            zframe->draw(zframe->customframe, muiRenderInfo(obj), 0, 0,
+            struct dt_frame_image frame_image_storage;
+            struct dt_frame_image *frame_image =
+                zune_frame_prepare_for_drawing(zframe, NULL, &frame_image_storage);
+            zframe->draw(frame_image, muiRenderInfo(obj), 0, 0,
                 img->width, img->height, 0, 0, img->width, img->height);
             muiRenderInfo(obj)->mri_RastPort = rp_save;
         }
@@ -5110,6 +5118,11 @@ IPTR List__MUIM_HandleEvent(struct IClass *cl, Object *obj,
     }
     else if (msg->imsg)
     {
+        /* A read-only list without a scroller is static text: the mouse
+           and the wheel are for the objects around it */
+        if (data->read_only && data->vert == NULL)
+            return 0;
+
         DoMethod(obj, MUIM_List_TestPos, msg->imsg->MouseX, msg->imsg->MouseY,
             (IPTR) &pos);
 

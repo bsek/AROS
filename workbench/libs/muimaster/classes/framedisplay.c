@@ -208,6 +208,7 @@ IPTR Framedisplay__MUIM_Draw(struct IClass *cl, Object *obj,
 {
     struct Framedisplay_DATA *data = INST_DATA(cl, obj);
     const struct ZuneFrameGfx *zframe;
+    struct ZuneFrameGfx zframe_storage;
     APTR region;
     WORD ileft, itop, iright, ibottom;
     int i;
@@ -217,7 +218,7 @@ IPTR Framedisplay__MUIM_Draw(struct IClass *cl, Object *obj,
     if (!(msg->flags & MADF_DRAWOBJECT))
         return 0;
 
-    zframe = zune_zframe_get(obj, &data->fs_intern);
+    zframe = zune_zframe_get(obj, &data->fs_intern, &zframe_storage);
     if (!zframe)
         return 0;
 

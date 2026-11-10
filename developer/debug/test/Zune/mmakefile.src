@@ -33,6 +33,7 @@ FILES  := test             \
           listinsertactive \
           listinsertfailure \
           mui4test         \
+          scrollbartheme   \
           flextest         \
           rexxunknown      \
           gaugeclip        \

@@ -409,8 +409,8 @@ struct MUI_GroupData
 *   NOTES
 *       Explicit initialization or setting marks the value as caller-specified
 *       so setup no longer supplies that default. The getter returns the stored
-*       value. A spacing setter alone does not request relayout; finish a
-*       controlled change with ExitChange when live.
+*       value. Changing the value while set up requests Window
+*       recalculation.
 *
 *   BUGS
 *       No nonnegative/range validation is performed. Negative or very large
@@ -434,8 +434,8 @@ struct MUI_GroupData
 *   NOTES
 *       Explicit initialization or setting marks the value as caller-specified
 *       so setup no longer supplies that default. The getter returns the stored
-*       value. A spacing setter alone does not request relayout; finish a
-*       controlled change with ExitChange when live.
+*       value. Changing the value while set up requests Window
+*       recalculation.
 *
 *   BUGS
 *       No nonnegative/range validation is performed. Negative or very large
@@ -456,9 +456,10 @@ struct MUI_GroupData
 *
 *   NOTES
 *       Tag order determines the result when combined with the axis-specific
-*       tags. There is no local combined getter or automatic relayout. Use axis
-*       getters to inspect the stored values; spacing has the same unchecked
-*       conversion limitations as those attributes.
+*       tags. There is no local combined getter; a change while set up
+*       requests Window recalculation. Use axis getters to inspect the stored
+*       values; spacing has the same unchecked conversion limitations as those
+*       attributes.
 *
 */
 /****** Group.mui/MUIA_Group_SameWidth ************
@@ -1009,8 +1010,8 @@ IPTR Group__OM_DISPOSE(struct IClass *cl, Object *obj, Msg msg)
 /*
  * Apply Group tags, then Area, then optionally broadcast filtered writable
  * tags. Delay Disabled until after child propagation; only the last
- * Disabled tag is restored. Columns/Rows request Window recalculation;
- * spacing/hook alone do not. Virtual offsets may hide/layout/show/redraw
+ * Disabled tag is restored. Columns/Rows and changed spacing request
+ * Window recalculation; hook alone does not. Virtual offsets may hide/layout/show/redraw
  * even outside normal setup. Return superclass setter result, ignoring
  * child/layout results; tag IDs can remain TAG_IGNORE.
  */
@@ -1059,6 +1060,8 @@ IPTR Group__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
             forward = tag->ti_Data;
             break;
         case MUIA_Group_HorizSpacing:
+            if (data->horiz_spacing != tag->ti_Data)
+                need_recalc = TRUE;
             data->flags |= GROUP_HSPACING;
             data->horiz_spacing = tag->ti_Data;
             break;
@@ -1068,11 +1071,16 @@ IPTR Group__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
             need_recalc = TRUE;
             break;
         case MUIA_Group_Spacing:
+            if ((data->horiz_spacing != tag->ti_Data)
+                || (data->vert_spacing != tag->ti_Data))
+                need_recalc = TRUE;
             data->flags |= (GROUP_HSPACING | GROUP_VSPACING);
             data->horiz_spacing = tag->ti_Data;
             data->vert_spacing = tag->ti_Data;
             break;
         case MUIA_Group_VertSpacing:
+            if (data->vert_spacing != tag->ti_Data)
+                need_recalc = TRUE;
             data->flags |= GROUP_VSPACING;
             data->vert_spacing = tag->ti_Data;
             break;
@@ -1577,6 +1585,20 @@ IPTR Group__MUIM_InitChange(struct IClass *cl, Object *obj,
 }
 
 
+/* Where a window starts recalculating after a change to obj.  A virtual
+   group's own minimum and maximum do not follow its contents, so a window
+   starting at it would only lay out the group, and the Scrollgroup around
+   it would keep its scroll bars as they were.  Start at the parent then. */
+static Object *group_recalc_origin(Object *obj, struct MUI_GroupData *data,
+    Object *win)
+{
+    Object *parent = _parent(obj);
+
+    if ((data->flags & GROUP_VIRTUAL) && parent && parent != win)
+        return parent;
+    return obj;
+}
+
 /*
  * Will recalculate display after dynamic adding/removing
  */
@@ -1649,7 +1671,8 @@ IPTR Group__MUIM_ExitChange(struct IClass *cl, Object *obj,
 
             }
 
-            DoMethod(win, MUIM_Window_RecalcDisplay, (IPTR) obj);
+            DoMethod(win, MUIM_Window_RecalcDisplay,
+                (IPTR) group_recalc_origin(obj, data, win));
         }
     }
 
@@ -1702,7 +1725,8 @@ IPTR Group__MUIM_ExitChange2(struct IClass *cl, Object *obj,
 
             }
 
-            DoMethod(win, MUIM_Window_RecalcDisplay, (IPTR) obj);
+            DoMethod(win, MUIM_Window_RecalcDisplay,
+                (IPTR) group_recalc_origin(obj, data, win));
         }
     }
 

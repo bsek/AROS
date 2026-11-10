@@ -21,6 +21,10 @@
 #include <proto/utility.h>
 #include <proto/layers.h>
 #include <proto/cybergraphics.h>
+#ifdef __AROS__
+#include <proto/decortheme.h>
+#include <libraries/decortheme.h>
+#endif
 
 //#define MYDEBUG 1
 #include "debug.h"
@@ -448,6 +452,63 @@ struct NewImage *GetImageFromFile(char *name, struct Screen *scr)
 
 }
 
+#ifdef __AROS__
+static void FreeScrollbarTheme(struct dt_node *data)
+{
+    struct Library *DecorThemeBase = data->decorthemebase;
+
+    if (DecorThemeBase)
+    {
+        if (data->scrollbar_screen)
+            DTReleaseScreenTheme(data->scrollbar_screen);
+        if (data->scrollbar_theme)
+            DTFreeTheme(data->scrollbar_theme);
+        CloseLibrary(DecorThemeBase);
+    }
+    data->scrollbar_screen = NULL;
+    data->scrollbar_theme = NULL;
+    data->decorthemebase = NULL;
+}
+
+static void LoadScrollbarTheme(struct dt_node *data, struct Screen *scr)
+{
+    STRPTR systempath, themepath;
+    struct Library *DecorThemeBase;
+
+    /* Keep the legacy prop.config format. Only System/Config identifies a
+     * decorator theme root that decortheme.library can load independently. */
+    if (!scr || Stricmp(FilePart(data->filename), "Config") != 0)
+        return;
+    systempath = allocPath(data->filename);
+    if (!systempath)
+        return;
+    if (Stricmp(FilePart(systempath), "System") != 0)
+    {
+        FreeVec(systempath);
+        return;
+    }
+    themepath = allocPath(systempath);
+    FreeVec(systempath);
+    if (!themepath)
+        return;
+
+    DecorThemeBase = OpenLibrary("decortheme.library", 2);
+    if (DecorThemeBase && (DecorThemeBase->lib_Version > 2 || DecorThemeBase->lib_Revision >= 1))
+    {
+        data->decorthemebase = DecorThemeBase;
+        data->scrollbar_theme = DTLoadTheme(*themepath ? themepath : (STRPTR)".");
+        if (data->scrollbar_theme)
+            data->scrollbar_screen = DTObtainScreenTheme(data->scrollbar_theme, scr,
+                GetBitMapAttr(scr->RastPort.BitMap, BMA_DEPTH) >= 15);
+        if (!data->scrollbar_screen)
+            FreeScrollbarTheme(data);
+    }
+    else if (DecorThemeBase)
+        CloseLibrary(DecorThemeBase);
+    FreeVec(themepath);
+}
+#endif
+
 BOOL ReadPropConfig(struct dt_node * data, struct Screen * scr)
 {
 
@@ -575,12 +636,20 @@ BOOL ReadPropConfig(struct dt_node * data, struct Screen * scr)
         && data->img_verticalcontainer && data->img_verticalknob
         && data->img_up && data->img_down && data->img_left
         && data->img_right)
+    {
+#ifdef __AROS__
+        LoadScrollbarTheme(data, scr);
+#endif
         return TRUE;
+    }
     return FALSE;
 }
 
 void FreePropConfig(struct dt_node *data)
 {
+#ifdef __AROS__
+    FreeScrollbarTheme(data);
+#endif
     DisposeImageContainer(data->img_verticalcontainer);
     DisposeImageContainer(data->img_verticalknob);
     DisposeImageContainer(data->img_horizontalcontainer);

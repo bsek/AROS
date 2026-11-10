@@ -7,6 +7,7 @@
 #include <exec/memory.h>
 #include <intuition/icclass.h>
 #include <intuition/gadgetclass.h>
+#include <devices/rawkeycodes.h>
 #include <clib/alib_protos.h>
 #include <proto/exec.h>
 #include <proto/intuition.h>
@@ -700,6 +701,81 @@ IPTR Scrollgroup__MUIM_Show(struct IClass *cl, Object *obj,
     return DoSuperMethodA(cl, obj, (Msg) msg);
 }
 
+/* The mouse wheel scrolls the contents. Lists inside handle it themselves
+   and come first: the handler has a lower priority than theirs. */
+IPTR Scrollgroup__MUIM_Setup(struct IClass *cl, Object *obj,
+    struct MUIP_Setup *msg)
+{
+    struct Scrollgroup_DATA *data = INST_DATA(cl, obj);
+
+    if (!DoSuperMethodA(cl, obj, (Msg) msg))
+        return FALSE;
+
+    data->ehn.ehn_Events = IDCMP_RAWKEY;
+    data->ehn.ehn_Priority = -1;
+    data->ehn.ehn_Flags = 0;
+    data->ehn.ehn_Object = obj;
+    data->ehn.ehn_Class = cl;
+    DoMethod(_win(obj), MUIM_Window_AddEventHandler, (IPTR) &data->ehn);
+
+    return TRUE;
+}
+
+IPTR Scrollgroup__MUIM_Cleanup(struct IClass *cl, Object *obj,
+    struct MUIP_Cleanup *msg)
+{
+    struct Scrollgroup_DATA *data = INST_DATA(cl, obj);
+
+    DoMethod(_win(obj), MUIM_Window_RemEventHandler, (IPTR) &data->ehn);
+
+    return DoSuperMethodA(cl, obj, (Msg) msg);
+}
+
+/* Whether a scroll bar has anything to scroll. */
+static BOOL scrollgroup_can_scroll(Object *bar)
+{
+    return bar && XGET(bar, MUIA_Prop_Entries) > XGET(bar, MUIA_Prop_Visible);
+}
+
+IPTR Scrollgroup__MUIM_HandleEvent(struct IClass *cl, Object *obj,
+    struct MUIP_HandleEvent *msg)
+{
+    struct Scrollgroup_DATA *data = INST_DATA(cl, obj);
+    struct IntuiMessage *imsg = msg->imsg;
+    Object *bar;
+    BOOL up;
+
+    if (!imsg || imsg->Class != IDCMP_RAWKEY
+        || !_isinobject(obj, imsg->MouseX, imsg->MouseY))
+        return 0;
+
+    switch (imsg->Code)
+    {
+    case RAWKEY_NM_WHEEL_UP:
+    case RAWKEY_NM_WHEEL_DOWN:
+        /* Up and down, or sideways when that is all there is to scroll. */
+        up = (imsg->Code == RAWKEY_NM_WHEEL_UP);
+        bar = scrollgroup_can_scroll(data->vert) ? data->vert : data->horiz;
+        break;
+    case RAWKEY_NM_WHEEL_LEFT:
+    case RAWKEY_NM_WHEEL_RIGHT:
+        up = (imsg->Code == RAWKEY_NM_WHEEL_LEFT);
+        bar = data->horiz;
+        break;
+    default:
+        return 0;
+    }
+
+    if (!scrollgroup_can_scroll(bar))
+        return 0;
+
+    /* Three lines of text a notch; the bars count pixels. */
+    DoMethod(bar, up ? MUIM_Prop_Decrease : MUIM_Prop_Increase,
+        3 * _font(obj)->tf_YSize);
+
+    return MUI_EventHandlerRC_Eat;
+}
+
 #if ZUNE_BUILTIN_SCROLLGROUP
 /*
  * When built in, route New/Get/Dispose/Show locally and delegate all other
@@ -719,6 +795,13 @@ BOOPSI_DISPATCHER(IPTR, Scrollgroup_Dispatcher, cl, obj, msg)
         return Scrollgroup__OM_DISPOSE(cl, obj, msg);
     case MUIM_Show:
         return Scrollgroup__MUIM_Show(cl, obj, (struct MUIP_Show *)msg);
+    case MUIM_Setup:
+        return Scrollgroup__MUIM_Setup(cl, obj, (struct MUIP_Setup *)msg);
+    case MUIM_Cleanup:
+        return Scrollgroup__MUIM_Cleanup(cl, obj, (struct MUIP_Cleanup *)msg);
+    case MUIM_HandleEvent:
+        return Scrollgroup__MUIM_HandleEvent(cl, obj,
+            (struct MUIP_HandleEvent *)msg);
     default:
         return DoSuperMethodA(cl, obj, msg);
     }
