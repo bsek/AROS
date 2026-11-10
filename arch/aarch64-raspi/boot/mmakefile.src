@@ -17,6 +17,9 @@ OPTIMIZATION_CFLAGS := -O2
 
 ARM_BSP := aros-$(AROS_TARGET_CPU)-bsp.rom
 
+# Disk-based, not in the ROM package
+#MM- workbench-raspi-aarch64 : kernel-m68kemu
+
 #MM- distfiles-raspi-aarch64 : distfiles-raspi-aarch64le
 #MM- distfiles-raspi-aarch64-quick : distfiles-raspi-aarch64le
 
