@@ -8,11 +8,14 @@ CLASSFILES := webpclass
 #MM includes \
 #MM linklibs \
 #MM workbench-libs-z \
+#MM linklibs-webp
+
+# libwebp for other programs too
+#MM- linklibs-webp : \
 #MM datatypes-webp-linklibs-sharpyuv \
-#MM datatypes-webp-linklibs-webpdecode \
-#MM datatypes-webp-linklibs-webpdsp \
-#MM datatypes-webp-linklibs-webpencode \
-#MM datatypes-webp-linklibs-webputils
+#MM datatypes-webp-linklibs-webp \
+#MM datatypes-webp-linklibs-webpdemux \
+#MM datatypes-webp-includes
 
 LIBWEBPVERSION=1.6.0
 WEBPREPOSITORIES = \
@@ -32,17 +35,15 @@ WEBPARCHSRCDIR := $(PORTSDIR)/libwebp/$(WEBPARCHBASE)
     srcdir="libwebp-$(LIBWEBPVERSION)" destination=$(PORTSDIR)/libwebp
 
 #MM datatypes-webp-linklibs-sharpyuv : linklibs-webp-fetch workbench-datatypes-webp-generated
-#MM datatypes-webp-linklibs-webpdsp : linklibs-webp-fetch workbench-datatypes-webp-generated
-#MM datatypes-webp-linklibs-webpdecode : linklibs-webp-fetch workbench-datatypes-webp-generated
-#MM datatypes-webp-linklibs-webpencode : linklibs-webp-fetch workbench-datatypes-webp-generated
-#MM datatypes-webp-linklibs-webputils : linklibs-webp-fetch workbench-datatypes-webp-generated
+#MM datatypes-webp-linklibs-webp : linklibs-webp-fetch workbench-datatypes-webp-generated
+#MM datatypes-webp-linklibs-webpdemux : linklibs-webp-fetch workbench-datatypes-webp-generated
+#MM datatypes-webp-includes : linklibs-webp-fetch
 
 #MM workbench-datatypes-webp-quick : \
-#MM datatypes-webp-linklibs-sharpyuv \
-#MM datatypes-webp-linklibs-webpdsp-quick \
-#MM datatypes-webp-linklibs-webpdecode-quick \
-#MM datatypes-webp-linklibs-webpencode-quick \
-#MM datatypes-webp-linklibs-webputils-quick
+#MM datatypes-webp-linklibs-sharpyuv-quick \
+#MM datatypes-webp-linklibs-webp-quick \
+#MM datatypes-webp-linklibs-webpdemux-quick \
+#MM datatypes-webp-includes
 
 USER_CPPFLAGS   := -DEMSCRIPTEN -DHAVE_CONFIG_H
 USER_CFLAGS := -noposixc
@@ -72,7 +73,7 @@ endif
 
 %build_linklib mmake=datatypes-webp-linklibs-sharpyuv \
     libname=sharpyuv files="$(addprefix $(WEBPARCHSRCDIR)/,$(WEBPSYUVFILES))" \
-    objdir=$(GENDIR)/$(CURDIR)/webpdsp libdir=$(GENDIR)/$(CURDIR)/lib
+    objdir=$(GENDIR)/$(CURDIR)/sharpyuv
 
 WEBPDSPFILES := \
         src/dsp/alpha_processing \
@@ -121,10 +122,6 @@ WEBPDSPFILES += \
         src/dsp/lossless_enc_sse41
 endif
 
-%build_linklib mmake=datatypes-webp-linklibs-webpdsp \
-    libname=webpdsp files="$(addprefix $(WEBPARCHSRCDIR)/,$(WEBPDSPFILES))" \
-    objdir=$(GENDIR)/$(CURDIR)/webpdsp libdir=$(GENDIR)/$(CURDIR)/lib
-
 WEBPDECODEFILES := \
         src/dec/alpha_dec \
         src/dec/buffer_dec \
@@ -136,10 +133,6 @@ WEBPDECODEFILES := \
         src/dec/vp8_dec \
         src/dec/vp8l_dec \
         src/dec/webp_dec
-
-%build_linklib mmake=datatypes-webp-linklibs-webpdecode \
-    libname=webpdecode files="$(addprefix $(WEBPARCHSRCDIR)/,$(WEBPDECODEFILES))" \
-    objdir=$(GENDIR)/$(CURDIR)/webpdecode libdir=$(GENDIR)/$(CURDIR)/lib
 
 WEBPENCODEFILES := \
         src/enc/alpha_enc \
@@ -166,10 +159,6 @@ WEBPENCODEFILES := \
         src/enc/vp8l_enc \
         src/enc/webp_enc
 
-%build_linklib mmake=datatypes-webp-linklibs-webpencode \
-    libname=webpencode files="$(addprefix $(WEBPARCHSRCDIR)/,$(WEBPENCODEFILES))" \
-    objdir=$(GENDIR)/$(CURDIR)/webpencode libdir=$(GENDIR)/$(CURDIR)/lib
-
 WEBPUTILSFILES := \
         src/utils/bit_reader_utils \
         src/utils/color_cache_utils \
@@ -187,9 +176,20 @@ WEBPUTILSFILES += \
         src/utils/huffman_encode_utils \
         src/utils/quant_levels_utils
 
-%build_linklib mmake=datatypes-webp-linklibs-webputils \
-    libname=webputils files="$(addprefix $(WEBPARCHSRCDIR)/,$(WEBPUTILSFILES))" \
-    objdir=$(GENDIR)/$(CURDIR)/webputils libdir=$(GENDIR)/$(CURDIR)/lib
+%build_linklib mmake=datatypes-webp-linklibs-webp \
+    libname=webp files="$(addprefix $(WEBPARCHSRCDIR)/,$(WEBPDSPFILES) $(WEBPDECODEFILES) $(WEBPENCODEFILES) $(WEBPUTILSFILES))" \
+    objdir=$(GENDIR)/$(CURDIR)/libwebp
+
+WEBPDEMUXFILES := \
+        src/demux/anim_decode \
+        src/demux/demux
+
+%build_linklib mmake=datatypes-webp-linklibs-webpdemux \
+    libname=webpdemux files="$(addprefix $(WEBPARCHSRCDIR)/,$(WEBPDEMUXFILES))" \
+    objdir=$(GENDIR)/$(CURDIR)/webpdemux
+
+%copy_includes mmake=datatypes-webp-includes path=webp dir=$(WEBPARCHSRCDIR)/src/webp \
+    includes="decode.h demux.h encode.h mux.h mux_types.h types.h"
 
 $(GENDIR)/$(CURDIR)/src/webp/config.h : $(SRCDIR)/$(CURDIR)/config.h $(SRCDIR)/$(CURDIR)/mmakefile.src
 	@$(ECHO) "Generating src/webp/config.h ..."
@@ -199,7 +199,7 @@ $(GENDIR)/$(CURDIR)/src/webp/config.h : $(SRCDIR)/$(CURDIR)/config.h $(SRCDIR)/$
 #MM
 workbench-datatypes-webp-generated : $(GENDIR)/$(CURDIR)/src/webp/config.h
 
-USER_LDFLAGS := -L$(GENDIR)/$(CURDIR)/lib -lwebpencode -lwebpdecode -lwebpdsp -lwebputils -lsharpyuv -lstdc_rel
+USER_LDFLAGS := -lwebp -lsharpyuv -lstdc_rel
 
 WEBPFILES := webpclass
 
