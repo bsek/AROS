@@ -92,6 +92,9 @@ FT_GlyphEngine *AllocGE(void)
             ge->rotate_matrix = ge->shear_matrix;
             ge->matrix = ge->shear_matrix;
 
+            /* The default UI profile uses FreeType's light autohinter. */
+            ge->hinted = HINTER_FORCEAUTO;
+
             ge->cmap_index = NO_CMAP_SET;
 
             D(bug("Setting default codepage\n"));

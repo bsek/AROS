@@ -23,6 +23,53 @@
 #define F266Floor(x) ((((x) + 0x10000000) >> 6)         - 0x00400000)
 #define F266Ceil(x)  ((((x) + 0x10000000 + 63) >> 6)    - 0x00400000)
 
+#define AA_CONTRAST_PERCENT 112
+
+static UBYTE apply_aa_contrast(UBYTE coverage)
+{
+    LONG value;
+
+    value = 128 + (((LONG)coverage - 128) * AA_CONTRAST_PERCENT) / 100;
+    if (value < 0)
+        value = 0;
+    else if (value > 255)
+        value = 255;
+
+    return (UBYTE)value;
+}
+
+static UBYTE bitmap_coverage(const FT_Bitmap *bitmap, const UBYTE *row, ULONG x)
+{
+    ULONG coverage = 0;
+
+    switch (bitmap->pixel_mode) {
+    case FT_PIXEL_MODE_MONO:
+        coverage = (row[x >> 3] & (0x80 >> (x & 7))) ? 255 : 0;
+        break;
+
+    case FT_PIXEL_MODE_GRAY2:
+        coverage = (row[x >> 2] >> (6 - ((x & 3) << 1))) & 3;
+        coverage *= 85;
+        break;
+
+    case FT_PIXEL_MODE_GRAY4:
+        coverage = (row[x >> 1] >> (4 - ((x & 1) << 2))) & 15;
+        coverage *= 17;
+        break;
+
+    case FT_PIXEL_MODE_GRAY:
+        coverage = row[x];
+        if (bitmap->num_grays > 1 && bitmap->num_grays != 256)
+            coverage = coverage * 255 / (bitmap->num_grays - 1);
+        break;
+
+    default:
+        break;
+    }
+
+    return (UBYTE)coverage;
+}
+
 void set_transform(FT_GlyphEngine *ge)
 {
     if (ge->do_shear) {
@@ -69,7 +116,7 @@ static long strike_height(FT_Bitmap_Size *size)
 static int SetColorStrike(FT_GlyphEngine *ge)
 {
     FT_Bitmap_Size *sizes = ge->face->available_sizes;
-    long want = ge->point_size, px, best_px = 0;
+    long want = ge->point_size >> 16, px, best_px = 0;
     int i, best = -1;
 
     for (i = 0; i < ge->face->num_fixed_sizes; i++) {
@@ -94,25 +141,19 @@ static int SetColorStrike(FT_GlyphEngine *ge)
 int SetInstance(FT_GlyphEngine *ge)
 {
     FT_Error error;
-    long yMin, yMax, alt_point, a, d;
-
-    /* set instance characteristics */
-    error = FT_Set_Char_Size( ge->face, 0, ge->point_size * 64, ge->xres, ge->yres );
-    if (error) {
-        D(bug("Could not set resolution.\n"));
-        return set_last_error(ge,OTERR_Failure);
-    }
+    long yMin, yMax, alt_point, x_point;
 
     D(bug("units_per_EM %d metric source %d\n", ge->face->units_per_EM, ge->metric_source));
 
     ge->corrected_upem = ge->face->units_per_EM;
 
     /* adjust point size according to chosen metric source
-     * each has pros and cons, so user gets to decide
+     * each has pros and cons, so user gets to decide.
+     * point_size is 16.16, alt_point and x_point are 26.6 pixels
      */
     if (ge->metric_source==METRIC_RAW_EM) {
         /* (nearly) raw em */
-        alt_point = ge->point_size - 1;
+        alt_point = (ge->point_size >> 10) - 64;
         ge->corrected_upem = ge->face->units_per_EM;
     } else {
         TT_OS2 *os2 = NULL;
@@ -172,21 +213,30 @@ int SetInstance(FT_GlyphEngine *ge)
 
         D(bug("yMin %d yMax %d\n", yMin, yMax));
 
-        /* split min/max to whole units on each side of baseline */
+        /* the metric box spans point_size pixels */
         ge->corrected_upem = yMax-yMin;
+        if (ge->corrected_upem <= 0)
+            ge->corrected_upem = ge->face->units_per_EM;
 
         D(bug("corrected_upem %d\n", ge->corrected_upem));
 
-        alt_point = (ge->face->units_per_EM * ge->point_size) / (yMax-yMin);
-
-        a= alt_point * yMax / (yMax-yMin);
-        d= alt_point * (0-yMin) / (yMax-yMin);
-        alt_point = alt_point - (alt_point - a - d);
+        alt_point = (ge->face->units_per_EM * (ge->point_size >> 10)) / ge->corrected_upem;
     }
 
-    D(bug("alt_point %d\n", alt_point));
+    if (alt_point < 64)
+        alt_point = 64;
 
-    error = FT_Set_Pixel_Sizes(ge->face, alt_point, 0);
+    D(bug("alt_point %d/64\n", alt_point));
+
+    /* The metric source alone sets the pixel height; device DPI only
+       sets the aspect ratio */
+    x_point = alt_point;
+    if (ge->xres > 0 && ge->yres > 0)
+        x_point = alt_point * ge->xres / ge->yres;
+    if (x_point < 64)
+        x_point = 64;
+
+    error = FT_Set_Char_Size(ge->face, x_point, alt_point, 72, 72);
     if (error) {
         D(bug("Could not set point size.\n"));
         return set_last_error(ge, OTERR_Failure);
@@ -210,11 +260,12 @@ int SetInstance(FT_GlyphEngine *ge)
 void RenderGlyph(FT_GlyphEngine *ge, int glyph_8bits)
 {
     FT_Error error;
-    FT_Vector offset;
     FT_Glyph_Metrics *metrics;
-    FT_Bitmap bitmap;
-    FT_Raster_Params params;
-    FT_BBox bbox;
+    FT_Bitmap *bitmap;
+    FT_Int32 load_flags;
+    UBYTE *buffer;
+    ULONG pitch;
+    ULONG row, column;
     struct GlyphMap *GMap = ge->GMap;
 
     /* these two values indicate no glyph rendered */
@@ -223,81 +274,84 @@ void RenderGlyph(FT_GlyphEngine *ge, int glyph_8bits)
 
     D(bug("RenderGlyph(%d, %d, %d)\n", ge->request_char, ge->glyph_code, glyph_8bits));
 
-    error = FT_Load_Glyph(ge->face,
-                          ge->glyph_code,
-                          FT_LOAD_NO_BITMAP);
-    /*TTLOAD_SCALE_GLYPH); */ /* test disable hinting */
+    /* diskfont packs the monochrome and antialiased glyphs using the same
+       character locations. Render both from one light-hinted grayscale
+       geometry, then threshold the monochrome copy below. */
+    load_flags = FT_LOAD_DEFAULT | FT_LOAD_TARGET_LIGHT;
 
-    if (error || ge->face->glyph->format != ft_glyph_format_outline) {
+    switch (ge->hinted) {
+    case HINTER_FORCEAUTO:
+        load_flags |= FT_LOAD_FORCE_AUTOHINT;
+        break;
+
+    case HINTER_NONE:
+        load_flags |= FT_LOAD_NO_HINTING | FT_LOAD_NO_AUTOHINT;
+        break;
+
+    default:
+        break;
+    }
+
+    /* Embedded strikes cannot be rotated or sheared by FT_Set_Transform. */
+    if (ge->do_rotate || ge->do_shear)
+        load_flags |= FT_LOAD_NO_BITMAP;
+
+    error = FT_Load_Glyph(ge->face, ge->glyph_code, load_flags);
+    if (!error)
+        error = FT_Render_Glyph(ge->face->glyph, FT_RENDER_MODE_NORMAL);
+
+    if (error) {
         D(bug("Error loading glyph %ld  code = %ld.\n",
               (LONG)ge->request_char, (LONG)error ));
         return;
     }
 
-    FT_Outline_Get_CBox(&ge->face->glyph->outline, &bbox);
-
     metrics = &ge->face->glyph->metrics;
-
-    /* how big is glyph */
-    bitmap.width = F266Ceil(bbox.xMax) - F266Floor(bbox.xMin);
-    bitmap.rows  = F266Ceil(bbox.yMax) - F266Floor(bbox.yMin);
-
-    D(bug("BBox %f %f %f %f bitmap %d×%d\n",
-          bbox.xMin/64.0, bbox.yMin/64.0, bbox.xMax/64.0, bbox.yMax/64.0,
-          bitmap.width, bitmap.rows));
-
-    if (glyph_8bits) {
-        bitmap.pixel_mode = FT_PIXEL_MODE_GRAY;
-        bitmap.pitch = bitmap.width;
-        bitmap.num_grays = 256;
-        params.flags = FT_RASTER_FLAG_AA;
-    } else {
-        /* adjust bitmap to 4 byte (32 bit) alignment for width */
-        bitmap.width = (bitmap.width + 31) & ~31;
-        bitmap.pixel_mode = FT_PIXEL_MODE_MONO;
-        bitmap.pitch = bitmap.width >> 3; /* byte count */
-        params.flags = FT_RASTER_FLAG_DEFAULT;
-    }
-
-    /*bitmap.bitmap= AllocPooled(ge->GlyphPool,(ULONG)bitmap.size); */
+    bitmap = &ge->face->glyph->bitmap;
+    pitch = glyph_8bits ? bitmap->width : ((bitmap->width + 31) & ~31) >> 3;
 
     /* stegerg: Always add 1 to allocation size to prevent debugging tools
                 to warn about AllocVec(0) calls */
 
-    bitmap.buffer = AllocVec(bitmap.rows * bitmap.pitch + 1, MEMF_PUBLIC | MEMF_CLEAR);
-
-    if (bitmap.buffer == NULL) {
-        D(bug("bitmap allocation for %ld bytes failed\n", bitmap.rows * bitmap.pitch + 1));
+    buffer = AllocVec(bitmap->rows * pitch + 1, MEMF_PUBLIC | MEMF_CLEAR);
+    if (buffer == NULL) {
+        D(bug("bitmap allocation for %ld bytes failed\n", bitmap->rows * pitch + 1));
         return;
     }
 
-    offset.x = -F266Floor(bbox.xMin) << 6;
-    offset.y = -F266Floor(bbox.yMin) << 6;
+    for (row = 0; row < bitmap->rows; row++) {
+        const UBYTE *source;
+        UBYTE *destination = buffer + row * pitch;
 
-    FT_Outline_Translate(&ge->face->glyph->outline, offset.x, offset.y);
+        if (bitmap->pitch >= 0)
+            source = bitmap->buffer + row * bitmap->pitch;
+        else
+            source = bitmap->buffer + (bitmap->rows - 1 - row) * -bitmap->pitch;
 
-    params.target = &bitmap;
-
-    error = FT_Outline_Render(ge->engine, &ge->face->glyph->outline, &params);
-    if (error) {
-        D(bug("Error rendering glyph %ld  code = %ld.\n",
-              (LONG)ge->request_char, (LONG) error ));
-        FreeVec(bitmap.buffer);
-        return;
+        if (glyph_8bits) {
+            for (column = 0; column < bitmap->width; column++)
+                destination[column] = apply_aa_contrast(
+                    bitmap_coverage(bitmap, source, column));
+        } else {
+            for (column = 0; column < bitmap->width; column++) {
+                if (bitmap_coverage(bitmap, source, column) >= 128)
+                    destination[column >> 3] |= 0x80 >> (column & 7);
+            }
+        }
     }
 
-    GMap->glm_BMModulo    = bitmap.pitch;
-    GMap->glm_BMRows      = bitmap.rows;
+    GMap->glm_BMModulo    = pitch;
+    GMap->glm_BMRows      = bitmap->rows;
     GMap->glm_BlackLeft   = 0;
     GMap->glm_BlackTop    = 0;
-    GMap->glm_BlackWidth  = F266Ceil(bbox.xMax) - F266Floor(bbox.xMin);
-    GMap->glm_BlackHeight = bitmap.rows;
-    GMap->glm_XOrigin     = F266toFX(-bbox.xMin);
-    GMap->glm_YOrigin     = F266toFX(bbox.yMax);
-    GMap->glm_X0          = offset.x >> 6;//F266Ceil(-bbox.xMin);
-    GMap->glm_Y0          = F266Ceil(bbox.yMax);
-    GMap->glm_X1          = F266Ceil(ge->face->glyph->advance.x - bbox.xMin);
-    GMap->glm_Y1          = F266Ceil(-ge->face->glyph->advance.y + bbox.yMax);
+    GMap->glm_BlackWidth  = bitmap->width;
+    GMap->glm_BlackHeight = bitmap->rows;
+    GMap->glm_XOrigin     = -ge->face->glyph->bitmap_left * 0x10000;
+    GMap->glm_YOrigin     = ge->face->glyph->bitmap_top * 0x10000;
+    GMap->glm_X0          = -ge->face->glyph->bitmap_left;
+    GMap->glm_Y0          = ge->face->glyph->bitmap_top;
+    GMap->glm_X1          = GMap->glm_X0 + F266Round(ge->face->glyph->advance.x);
+    GMap->glm_Y1          = GMap->glm_Y0 - F266Round(ge->face->glyph->advance.y);
 
 #if 0
     if (GMap->glm_X0 < 0) {
@@ -329,7 +383,7 @@ void RenderGlyph(FT_GlyphEngine *ge, int glyph_8bits)
     }
 
 
-    GMap->glm_BitMap      = bitmap.buffer;
+    GMap->glm_BitMap      = buffer;
 
 #if 0
     D(bug("render glyph %ld to %ld\n", (LONG)ge->glyph_code, (LONG)ge->request_char));
@@ -590,7 +644,7 @@ static void RenderColorGlyph(FT_GlyphEngine *ge, struct ColorGlyphMap *CMap)
         strike = ge->face->size->metrics.y_ppem;
     if (strike <= 0)
         strike = src->rows;
-    want_x = want_y = ge->point_size;
+    want_x = want_y = ge->point_size >> 16;
     if (FT_IS_SCALABLE(ge->face) || want_x <= 0)
         want_x = want_y = strike;
 

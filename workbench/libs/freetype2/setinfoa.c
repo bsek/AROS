@@ -85,6 +85,9 @@ static void scantags(FT_GlyphEngine *ge, struct TagItem *tags)
             break;
 
         case OT_Spec9_Hinter:
+            temp = (ULONG)otagdata;
+            if (temp >= HINTER_DEFAULT && temp <= HINTER_NONE)
+                ge->hinted = temp;
             break;
 
         case OT_SymbolSet: /* index to charmap encodings */
@@ -98,7 +101,7 @@ static void scantags(FT_GlyphEngine *ge, struct TagItem *tags)
          * instance_changed. (Note: OpenFace ALWAYS sets it.) */
         case OT_PointHeight:
             D(bug("SetInfo: Tag=OT_PointHeight size=%lx\n", otagdata));
-            temp = ((ULONG)otagdata) >> 16;
+            temp = (ULONG)otagdata;
             if (ge->point_size != temp) {
                 ge->point_size = temp;
                 ge->instance_changed = TRUE;

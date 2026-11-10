@@ -72,7 +72,7 @@ struct FT_GlyphEngine_ {
     int				glyph_code;
 
     int				instance_changed;
-    int				point_size;
+    int				point_size;	/* 16.16 */
     int				corrected_upem;
     int				metric_source;
     int				metric_custom;
