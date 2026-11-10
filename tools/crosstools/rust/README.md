@@ -79,7 +79,10 @@ tree, as for the other crosstools.
   environment through `__stdcio_get_environptr()`, `arc4random_buf` for
   randomness, `pthread_setname_np` for thread names, `T:` as the temporary
   directory, argv[0] as the current executable, positional reads emulated
-  with lseek, and the platform lists of `sys/fs` and `sys/fd` extended for
+  with lseek, aligned allocations through stdc's `aligned_alloc` (posixc's
+  `posix_memalign` would use a pthread's own heap; `canonicalize` passes
+  `realpath` a buffer for the same reason), `available_parallelism`
+  through `sysconf`, and the platform lists of `sys/fs` and `sys/fd` extended for
   what the AROS C library lacks (`readdir_r`, `futimens`, vectored I/O, ...).
 
 ## Known limitations
@@ -89,7 +92,7 @@ tree, as for the other crosstools.
 * bsdsocket.library accepts calls on a base only from the task that opened
   it, and finds a socket only through the base that holds it: a socket works
   on the thread that created or accepted it, and another thread gets EBADF.
-  The sockets of x86_64 and riscv64 are implemented; the other CPUs have the
+  m68k and i386, whose library calls are not plain C calls, have the socket
   stubs. `poll()` reports descriptors that are not sockets of the calling
   thread as ready.
 * `mmap()` cannot provide writable shared file mappings, `MAP_FIXED` or

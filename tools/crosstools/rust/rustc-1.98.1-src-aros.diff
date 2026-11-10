@@ -614,6 +614,25 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
          // in the special case of `C:` on Windows, do *not* add a separator
          let comps = self.components();
  
+diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/library/std/src/sys/alloc/unix.rs rustc-1.98.1-src/library/std/src/sys/alloc/unix.rs
+--- rustc-1.98.1-src.orig/library/std/src/sys/alloc/unix.rs
++++ rustc-1.98.1-src/library/std/src/sys/alloc/unix.rs
+@@ -67,6 +67,15 @@
+             unsafe { libc::memalign(layout.align(), layout.size()) as *mut u8 }
+         }
+     }
++    // posix_memalign lives in posixc.library, which gives each pthread its own
++    // stdc heap; stdc's aligned_alloc uses the same heap as malloc and free.
++    target_os = "aros" => {
++        #[inline]
++        unsafe fn aligned_malloc(layout: &Layout) -> *mut u8 {
++            let align = layout.align().max(size_of::<usize>());
++            unsafe { libc::aligned_alloc(align, layout.size()) as *mut u8 }
++        }
++    }
+     _ => {
+         #[inline]
+         #[cfg_attr(target_os = "vxworks", allow(unused_unsafe))]
 diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/library/std/src/sys/args/unix.rs rustc-1.98.1-src/library/std/src/sys/args/unix.rs
 --- rustc-1.98.1-src.orig/library/std/src/sys/args/unix.rs	2026-09-01 06:56:03.000000000 +0000
 +++ rustc-1.98.1-src/library/std/src/sys/args/unix.rs	2026-09-14 11:47:36.283641402 +0000
@@ -777,8 +796,8 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
          target_os = "vxworks",
          target_os = "nto",
 diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/library/std/src/sys/fs/unix.rs rustc-1.98.1-src/library/std/src/sys/fs/unix.rs
---- rustc-1.98.1-src.orig/library/std/src/sys/fs/unix.rs	2026-09-01 06:56:03.000000000 +0000
-+++ rustc-1.98.1-src/library/std/src/sys/fs/unix.rs	2026-09-14 11:57:53.282581326 +0000
+--- rustc-1.98.1-src.orig/library/std/src/sys/fs/unix.rs
++++ rustc-1.98.1-src/library/std/src/sys/fs/unix.rs
 @@ -32,6 +32,7 @@
      target_os = "redox",
      target_os = "solaris",
@@ -795,7 +814,18 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
      target_os = "wasi",
  )))]
  use libc::readdir_r as readdir64_r;
-@@ -283,6 +285,7 @@
+@@ -100,7 +102,9 @@
+ #[cfg(target_os = "android")]
+ use crate::sys::weak::weak;
+ use crate::sys::{AsInner, AsInnerMut, FromInner, IntoInner, cvt, cvt_r};
+-use crate::{mem, ptr};
++use crate::mem;
++#[cfg(not(target_os = "aros"))]
++use crate::ptr;
+ 
+ pub struct File(FileDesc);
+ 
+@@ -283,6 +287,7 @@
          target_os = "espidf",
          target_os = "horizon",
          target_os = "vita",
@@ -803,7 +833,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
          target_os = "nto",
          target_os = "qnx",
          target_os = "vxworks",
-@@ -417,6 +420,7 @@
+@@ -417,6 +422,7 @@
      target_os = "redox",
      target_os = "solaris",
      target_os = "vita",
@@ -811,7 +841,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
      target_os = "wasi",
  ))]
  pub struct DirEntry {
-@@ -444,6 +448,7 @@
+@@ -444,6 +450,7 @@
      target_os = "redox",
      target_os = "solaris",
      target_os = "vita",
@@ -819,7 +849,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
      target_os = "wasi",
  ))]
  struct dirent64_min {
-@@ -472,6 +477,7 @@
+@@ -472,6 +479,7 @@
      target_os = "redox",
      target_os = "solaris",
      target_os = "vita",
@@ -827,7 +857,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
      target_os = "wasi",
  )))]
  pub struct DirEntry {
-@@ -871,6 +877,7 @@
+@@ -871,6 +879,7 @@
          target_os = "redox",
          target_os = "solaris",
          target_os = "vita",
@@ -835,7 +865,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
          target_os = "wasi",
      ))]
      fn next(&mut self) -> Option<io::Result<DirEntry>> {
-@@ -971,6 +978,7 @@
+@@ -971,6 +980,7 @@
          target_os = "redox",
          target_os = "solaris",
          target_os = "vita",
@@ -843,7 +873,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
          target_os = "wasi",
      )))]
      fn next(&mut self) -> Option<io::Result<DirEntry>> {
-@@ -1159,6 +1167,7 @@
+@@ -1159,6 +1169,7 @@
          target_os = "freebsd",
          target_os = "fuchsia",
          target_os = "haiku",
@@ -851,7 +881,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
          target_os = "horizon",
          target_os = "hurd",
          target_os = "illumos",
-@@ -1227,6 +1236,7 @@
+@@ -1227,6 +1238,7 @@
          target_os = "nto",
          target_os = "qnx",
          target_os = "vita",
@@ -859,7 +889,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
          target_os = "hurd",
          target_os = "wasi",
      )))]
-@@ -1245,6 +1255,7 @@
+@@ -1245,6 +1257,7 @@
          target_os = "nto",
          target_os = "qnx",
          target_os = "vita",
@@ -867,7 +897,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
          target_os = "hurd",
          target_os = "wasi",
      ))]
-@@ -1704,7 +1715,7 @@
+@@ -1704,7 +1717,7 @@
  
      pub fn set_times(&self, times: FileTimes) -> io::Result<()> {
          cfg_select! {
@@ -876,7 +906,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
                  // Redox doesn't appear to support `UTIME_OMIT`.
                  // ESP-IDF and HorizonOS do not support `futimens` at all and the behavior for those OS is therefore
                  // the same as for Redox.
-@@ -1773,6 +1784,7 @@
+@@ -1773,6 +1786,7 @@
      target_os = "espidf",
      target_os = "horizon",
      target_os = "nuttx",
@@ -884,7 +914,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
  )))]
  fn file_time_to_timespec(time: Option<SystemTime>) -> io::Result<libc::timespec> {
      match time {
-@@ -2063,6 +2075,7 @@
+@@ -2063,6 +2077,7 @@
              // Other misc platforms
              target_os = "horizon",
              target_os = "vita",
@@ -892,7 +922,36 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
              target_env = "nto70",
          ) => {
              cvt(unsafe { libc::link(original.as_ptr(), link.as_ptr()) })?;
-@@ -2136,7 +2149,7 @@
+@@ -2110,6 +2125,7 @@
+     Ok(FileAttr::from_stat64(stat))
+ }
+ 
++#[cfg(not(target_os = "aros"))]
+ pub fn canonicalize(path: &CStr) -> io::Result<PathBuf> {
+     let r = unsafe { libc::realpath(path.as_ptr(), ptr::null_mut()) };
+     if r.is_null() {
+@@ -2122,6 +2138,20 @@
+     })))
+ }
+ 
++// AROS: realpath(NULL) mallocs the result from the calling pthread's own heap
++// (posixc gives each thread its own C runtime), which free() can't take back.
++#[cfg(target_os = "aros")]
++pub fn canonicalize(path: &CStr) -> io::Result<PathBuf> {
++    let mut buf = vec![0u8; libc::PATH_MAX as usize];
++    let r = unsafe { libc::realpath(path.as_ptr(), buf.as_mut_ptr().cast()) };
++    if r.is_null() {
++        return Err(io::Error::last_os_error());
++    }
++    let len = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
++    buf.truncate(len);
++    Ok(PathBuf::from(OsString::from_vec(buf)))
++}
++
+ fn open_from(from: &Path) -> io::Result<(crate::fs::File, crate::fs::Metadata)> {
+     use crate::fs::File;
+     use crate::sys::fs::common::NOT_FILE_ERROR;
+@@ -2136,7 +2166,7 @@
  
  fn set_times_impl(p: &CStr, times: FileTimes, follow_symlinks: bool) -> io::Result<()> {
      cfg_select! {
@@ -901,7 +960,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
              let _ = (p, times, follow_symlinks);
              Err(io::const_error!(
                  io::ErrorKind::Unsupported,
-@@ -2428,6 +2441,7 @@
+@@ -2428,6 +2458,7 @@
      target_os = "espidf",
      target_os = "horizon",
      target_os = "vita",
@@ -909,7 +968,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
      target_os = "nto",
      target_os = "qnx",
      target_os = "vxworks",
-@@ -2443,6 +2457,7 @@
+@@ -2443,6 +2474,7 @@
      target_os = "espidf",
      target_os = "horizon",
      target_os = "vita",
@@ -2523,7 +2582,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +// bsdsocket.library is called through its jump table, with the base as the
 +// last argument: the library ABI of these CPUs. The others keep stubs.
 +cfg_if! {
-+    if #[cfg(any(target_arch = "x86_64", target_arch = "riscv64"))] {
++    if #[cfg(not(any(target_arch = "m68k", target_arch = "x86")))] {
 +        mod net;
 +        pub use self::net::*;
 +    } else {
@@ -2582,7 +2641,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/vendor/libc-0.2.185/src/unix/aros/net.rs rustc-1.98.1-src/vendor/libc-0.2.185/src/unix/aros/net.rs
 --- rustc-1.98.1-src.orig/vendor/libc-0.2.185/src/unix/aros/net.rs	1970-01-01 00:00:00.000000000 +0000
 +++ rustc-1.98.1-src/vendor/libc-0.2.185/src/unix/aros/net.rs	2026-11-06 03:00:00.000000000 +0000
-@@ -0,0 +1,991 @@
+@@ -0,0 +1,1015 @@
 +//! Sockets, `poll()` and name resolution through bsdsocket.library.
 +//!
 +//! A program uses one bsdsocket base from all of its threads: the first
@@ -2597,8 +2656,8 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +//! file.
 +//!
 +//! The calls go through the base's jump table with the base as the last
-+//! argument, which is the AROS library ABI of x86_64 and riscv64; the other
-+//! CPUs pass arguments in m68k registers and keep the ENOSYS stubs.
++//! argument, the AROS library ABI of every CPU but m68k and i386; those two
++//! pass arguments differently and keep the ENOSYS stubs.
 +
 +use core::cmp::Ord;
 +use core::ops::Drop;
@@ -3141,6 +3200,27 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +    ok
 +}
 +
++/// Whether a stream socket that WaitSelect() reports writable has failed. It
++/// is writable unconnected only with an error pending, as after a refused
++/// connect, and poll() callers look for POLLERR then. SO_ERROR would tell
++/// too, but reading it clears the error the caller asks for next.
++unsafe fn stream_failed(base: *mut c_void, fd: c_int) -> bool {
++    let mut ty: c_int = 0;
++    let mut len = core::mem::size_of::<c_int>() as socklen_t;
++    let mut addr: sockaddr_storage = core::mem::zeroed();
++    let mut alen = core::mem::size_of::<sockaddr_storage>() as socklen_t;
++    let errno = *__stdc_geterrnoptr();
++    // getsockopt(), LVO 16; getpeername(), LVO 18
++    let failed = libcall!(base, 16, fn(c_int, c_int, c_int, *mut c_void, *mut socklen_t) -> c_int,
++            fd, SOL_SOCKET, SO_TYPE, &mut ty as *mut c_int as *mut c_void, &mut len) == 0
++        && ty == SOCK_STREAM
++        && libcall!(base, 18, fn(c_int, *mut sockaddr, *mut socklen_t) -> c_int,
++            fd, &mut addr as *mut sockaddr_storage as *mut sockaddr, &mut alen) != 0
++        && *__stdc_geterrnoptr() == ENOTCONN;
++    *__stdc_geterrnoptr() = errno;
++    failed
++}
++
 +/// fd_sets for WaitSelect(): arrays of 32-bit words, `NWORDS` on the stack,
 +/// larger ones allocated.
 +const NWORDS: usize = 64;
@@ -3295,6 +3375,9 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +        }
 +        if p.events & POLLOUT != 0 && sets.has(1, p.fd) {
 +            p.revents |= POLLOUT;
++            if stream_failed(base, p.fd) {
++                p.revents |= POLLERR | POLLHUP;
++            }
 +        }
 +        if p.events & POLLPRI != 0 && sets.has(2, p.fd) {
 +            p.revents |= POLLPRI;
