@@ -583,8 +583,8 @@ static inline BOOL CustomDrawBackground(struct RastPort *rp, struct Window *win,
     msg.mdp_TrueColor = mhd->TrueColor;
     msg.mdp_X = 0;
     msg.mdp_Y = 0;
-    msg.mdp_Width = win->Width - 1;
-    msg.mdp_Height = win->Height - 1;
+    msg.mdp_Width = win->Width;
+    msg.mdp_Height = win->Height;
     msg.mdp_ItemLeft = itemleft;
     msg.mdp_ItemTop = itemtop;
     msg.mdp_ItemWidth = itemwidth;
@@ -1025,7 +1025,7 @@ static void RenderMenuBar(struct MenuHandlerData *mhd, struct IntuitionBase *Int
         }
         else
         {
-            if (!CustomDrawBackground(rp, win, 0, 0, win->Width - 1, win->Height - 1, 0, mhd, IntuitionBase))
+            if (!CustomDrawBackground(rp, win, 0, 0, win->Width, win->Height, 0, mhd, IntuitionBase))
             {
                 if (MENUS_AMIGALOOK(IntuitionBase))
                 {
@@ -1458,20 +1458,24 @@ static void RenderItem(struct MenuItem *item, WORD itemtype,  struct Rectangle *
                                (mhd->activemenu->Flags & MENUENABLED) &&
                                ((itemtype == ITEM_ITEM) || (mhd->activeitem->Flags & ITEMENABLED)));
     BOOL             item_supports_disable = FALSE;
+    APTR             fill = item->ItemFill;
+
+    if ((item->Flags & HIGHITEM) && (item->Flags & HIGHFLAGS) == HIGHIMAGE && item->SelectFill)
+        fill = item->SelectFill;
 
     SetDrMd(rp, JAM1);
 
-    if (item->ItemFill)
+    if (fill)
     {
 
         if (item->Flags & ITEMTEXT)
         {
-            PrintMenuItemText(item, (struct IntuiText *)item->ItemFill, rp, offx, offy, (item->Flags & HIGHITEM) ? FILLTEXTPEN : TEXTPEN, mhd, IntuitionBase);
+            PrintMenuItemText(item, (struct IntuiText *)fill, rp, offx, offy, (item->Flags & HIGHITEM) ? FILLTEXTPEN : TEXTPEN, mhd, IntuitionBase);
         }
         else
         {
-            struct Image *im = (struct Image *)item->ItemFill;
-            LONG           state = IDS_NORMAL;
+            struct Image *im = (struct Image *)fill;
+            LONG           state = (item->Flags & HIGHITEM) ? IDS_SELECTED : IDS_NORMAL;
 
             if (!enabled && (im->Depth == CUSTOMIMAGEDEPTH))
             {
@@ -1488,7 +1492,7 @@ static void RenderItem(struct MenuItem *item, WORD itemtype,  struct Rectangle *
             DrawImageState(rp, im, offx + item->LeftEdge, offy + item->TopEdge, state, mhd->dri);
         }
 
-    } /* if (item->ItemFill) */
+    } /* if (fill) */
 
     RenderCheckMark(item, itemtype, mhd, IntuitionBase);
     RenderAmigaKey(item, itemtype, mhd, IntuitionBase);
@@ -1515,7 +1519,9 @@ static void RenderMenuBG(struct Window *win, struct MenuHandlerData *mhd,
     struct RastPort *rp = win->RPort;
     WORD             borderx, bordery;
 
-    if (CustomDrawBackground(rp, win, 0, 0, win->Width - 1, win->Height - 1, 0, mhd, IntuitionBase)) return;
+    /* The decorator takes pixel counts, including the rightmost column and
+     * bottom row where a themed menu draws its frame. */
+    if (CustomDrawBackground(rp, win, 0, 0, win->Width, win->Height, 0, mhd, IntuitionBase)) return;
 
     if (MENUS_AMIGALOOK(IntuitionBase))
     {
@@ -1747,11 +1753,13 @@ static void HighlightItem(struct MenuItem *item, WORD itemtype, struct MenuHandl
         x2 = x1 + item->Width - 1;
         y2 = y1 + item->Height - 1;
 
-    if (CustomDrawBackground(rp, win, x1, y1, x2 - x1 + 1, y2 - y1 + 1, item->Flags, mhd, IntuitionBase)) {
-            RenderHighFill(item, fill, rp, offx, offy, mhd, IntuitionBase);
-        RenderItem(item, itemtype, box, mhd, IntuitionBase);
-        return;
-    }
+        if (CustomDrawBackground(rp, win, x1, y1, x2 - x1 + 1, y2 - y1 + 1, item->Flags, mhd, IntuitionBase))
+        {
+            /* Alpha-antialiased text must be drawn only once after restoring
+             * the background. A second pass makes its edge pixels darker. */
+            RenderItem(item, itemtype, box, mhd, IntuitionBase);
+            return;
+        }
 
         switch(item->Flags & HIGHFLAGS)
         {

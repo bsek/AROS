@@ -187,25 +187,41 @@ static IPTR menudecor_initmenu(Class *cl, Object *obj, struct mdpInitMenu *msg)
         /* Special handling for pulled down menu bar */
         LONG height = msg->mdp_Height;
 
+        /* A theme may keep the menu-active screen bar visually identical to
+         * the normal screen bar. Scale the same source image to the menu-bar
+         * window so font-dependent bar heights remain identical too. */
+        if (data->dc->MenuBarUseScreenTitle && sd &&
+            sd->img_stitlebar && sd->img_stitlebar->ok)
+        {
+            md->di = DScaleDecorImage(sd->img_stitlebar,
+                                      msg->mdp_Width, msg->mdp_Height);
+            if (md->di)
+                md->di->ok = TRUE;
+        }
+
         /* Increase height for rendering if needed */
-        if ((data->dc->MenuIsTiled) && (height < (md->img_menu_ti->TileBottom + md->img_menu_ti->TileTop)))
+        if (!md->di && (data->dc->MenuIsTiled) && (height < (md->img_menu_ti->TileBottom + md->img_menu_ti->TileTop)))
             height = (md->img_menu_ti->TileBottom + md->img_menu_ti->TileTop);
 
-        md->di = DNewDecorImageContainer(msg->mdp_Width, height);
-        if (md->di)
+        if (!md->di)
         {
-            md->di->ok = TRUE;
-            DRenderMenuBarBackground(md->di, md->img_menu, md->img_menu_ti, 20);
-
-            /* Scale down if needed */
-            if (height > msg->mdp_Height)
+            md->di = DNewDecorImageContainer(msg->mdp_Width, height);
+            if (md->di)
             {
-                struct DecorImage * sni = DScaleDecorImage(md->di, msg->mdp_Width, msg->mdp_Height);
-                if (sni)
+                md->di->ok = TRUE;
+                DRenderMenuBarBackground(md->di, md->img_menu, md->img_menu_ti,
+                                         data->dc->MenuBackgroundTransparency);
+
+                /* Scale down if needed */
+                if (height > msg->mdp_Height)
                 {
-                    DDisposeImageContainer(md->di);
-                    md->di = sni;
-                    md->di->ok = TRUE;
+                    struct DecorImage * sni = DScaleDecorImage(md->di, msg->mdp_Width, msg->mdp_Height);
+                    if (sni)
+                    {
+                        DDisposeImageContainer(md->di);
+                        md->di = sni;
+                        md->di->ok = TRUE;
+                    }
                 }
             }
         }
@@ -216,7 +232,8 @@ static IPTR menudecor_initmenu(Class *cl, Object *obj, struct mdpInitMenu *msg)
         if (md->di)
         {
             md->di->ok = TRUE;
-            DRenderMenuBackground(md->di, md->img_menu, md->img_menu_ti, 20);
+            DRenderMenuBackground(md->di, md->img_menu, md->img_menu_ti,
+                                  data->dc->MenuBackgroundTransparency);
         }
     }
 

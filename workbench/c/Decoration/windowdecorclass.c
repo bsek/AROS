@@ -10,6 +10,7 @@
 #include <intuition/windecorclass.h>
 #include <intuition/extensions.h>
 #include <intuition/gadgetclass.h>
+#include <intuition/imageclass.h>
 #include <graphics/rpattr.h>
 #include <proto/arossupport.h>
 #include <proto/intuition.h>
@@ -21,9 +22,12 @@
 
 #include <libraries/decorator.h>
 #include <proto/decorator.h>
+#include <proto/decortheme.h>
 
 #include "windowdecorclass.h"
 #include "screendecorclass.h"
+
+#define FRAME_STYLE_FLAT 2
 
 /* Compatibility shims for the struct-based decorator.library calls */
 static inline void ShadeLine(LONG pen, BOOL tc, BOOL usegradients, struct RastPort *rp, struct DecorImage *di,
@@ -470,7 +474,7 @@ static VOID DrawPartialTitleBar(struct WindowData *wd, struct windecor_data *dat
     BOOL                hastitle;
     BOOL                hastitlebar;
     UWORD               textstart = 0;
-    ULONG               color, s_col, e_col, arc;
+    ULONG               color, s_col, e_col, arc, bc;
     LONG                dy;
     LONG                pen = -1;
     ULONG               changetype = CHANGE_NO_CHANGE;
@@ -528,6 +532,7 @@ static VOID DrawPartialTitleBar(struct WindowData *wd, struct windecor_data *dat
         arc = data->dc->ActivatedGradientColor_a;
         dy = 0;
         pen = wd->ActivePen;
+        bc = data->dc->BaseColors_a;
     } else {
         s_col = data->dc->DeactivatedGradientColor_s;
         e_col = data->dc->DeactivatedGradientColor_e;
@@ -538,6 +543,7 @@ static VOID DrawPartialTitleBar(struct WindowData *wd, struct windecor_data *dat
             if (wd->img_border_deactivated->ok) di = wd->img_border_deactivated;
         }
         pen = wd->DeactivePen;
+        bc = data->dc->BaseColors_d;
     }
 
 
@@ -645,9 +651,12 @@ static VOID DrawPartialTitleBar(struct WindowData *wd, struct windecor_data *dat
         SetAPen(rp, pens[(window->Flags & (WFLG_WINDOWACTIVE | WFLG_TOOLBOX)) ? FILLTEXTPEN : TEXTPEN]);
         SetDrMd(rp, JAM1);
         UWORD   tx = textstart;
-        UWORD   tymax = window->BorderTop - (dri->dri_Font->tf_YSize - dri->dri_Font->tf_Baseline) - 1;
-        UWORD   ty = (window->BorderTop + dri->dri_Font->tf_Baseline - 1) >> 1;
+        LONG    tymax = (LONG)window->BorderTop -
+                        (dri->dri_Font->tf_YSize - dri->dri_Font->tf_Baseline) - 1;
+        LONG    ty = ((LONG)window->BorderTop - dri->dri_Font->tf_YSize) / 2 +
+                     dri->dri_Font->tf_Baseline + data->dc->WindowTitleOffsetY;
         if (ty > tymax) ty = tymax;
+        if (ty < 0) ty = 0;
 
         if (!wd->truecolor || ((data->dc->TitleOutline == FALSE) && (data->dc->TitleShadow == FALSE)))
         {
@@ -684,6 +693,34 @@ static VOID DrawPartialTitleBar(struct WindowData *wd, struct windecor_data *dat
                 Move(rp, tx, ty);
                 Text(rp, window->Title, textlen);
 
+        }
+    }
+
+    /*
+     * Keep the flat title frame in the cached bitmap. Title gadgets restore
+     * their background from this cache before every state redraw, so drawing
+     * the frame later would let those redraws erase it.
+     */
+    if ((data->dc->WinFrameStyle == FRAME_STYLE_FLAT) &&
+        (window->BorderTop > 0) && (window->Width > 0))
+    {
+        UWORD bl = window->BorderLeft;
+        UWORD bt = window->BorderTop;
+        UWORD br = window->BorderRight;
+        UWORD ww = window->Width;
+        LONG dpen = pens[SHADOWPEN];
+
+        ShadeLine(dpen, wd->truecolor, data->dc->UseGradients, rp, di, bc,
+                  data->dc->ShadeValues_d, 0, 0, 0, ww - 1, 0);
+        ShadeLine(dpen, wd->truecolor, data->dc->UseGradients, rp, di, bc,
+                  data->dc->ShadeValues_d, 0, 0, 0, 0, bt - 1);
+        ShadeLine(dpen, wd->truecolor, data->dc->UseGradients, rp, di, bc,
+                  data->dc->ShadeValues_d, 0, ww - 1, 0, ww - 1, bt - 1);
+        if ((bt > 1) && (bl > 0) && (br > 0))
+        {
+            ShadeLine(dpen, wd->truecolor, data->dc->UseGradients, rp, di, bc,
+                      data->dc->ShadeValues_d, bt - 1,
+                      bl - 1, bt - 1, ww - br, bt - 1);
         }
     }
 
@@ -787,6 +824,7 @@ static IPTR windecor_get(Class *cl, Object *obj, struct opGet *msg)
 /**************************************************************************************************/
 static IPTR windecor_draw_sysimage(Class *cl, Object *obj, struct wdpDrawSysImage *msg)
 {
+    struct windecor_data   *data = INST_DATA(cl, obj);
     struct RastPort        *rp = msg->wdp_RPort;
     struct WindowData      *wd = (struct WindowData *) msg->wdp_UserBuffer;
     struct DecoratorElement *elem;
@@ -795,6 +833,9 @@ static IPTR windecor_draw_sysimage(Class *cl, Object *obj, struct wdpDrawSysImag
     LONG                    top = msg->wdp_Y;
     LONG                    width = msg->wdp_Width;
     LONG                    height = msg->wdp_Height;
+    LONG                    drawleft;
+    LONG                    drawtop;
+    LONG                    drawheight;
     ULONG                   elemid;
     BOOL                    checkok = FALSE;
     BOOL                    titlegadget = FALSE;
@@ -883,8 +924,30 @@ static IPTR windecor_draw_sysimage(Class *cl, Object *obj, struct wdpDrawSysImag
     if (wd && titlegadget && wd->tbar.bm)
         BltBitMapRastPort(wd->tbar.bm, left, top, rp, left, top, width, height, 0xc0);
 
+    drawleft = left;
+    drawtop = top;
+    drawheight = height;
+    if (titlegadget && !data->dc->ScaleTitleGadgets)
+    {
+        LONG cols = elem->de_SubImageCols ? elem->de_SubImageCols : 1;
+        LONG rows = elem->de_SubImageRows ? elem->de_SubImageRows : 1;
+        LONG naturalwidth = elem->de_Image->w / cols;
+        LONG naturalheight = elem->de_Image->h / rows;
+
+        /* Render native theme pixels even when a caller supplies a larger
+         * SysImage container. Layout keeps our own gadgets and images the
+         * same size so their background restores cannot reach a neighbour. */
+        if ((naturalheight > 0) && (naturalheight < drawheight))
+        {
+            drawtop += (drawheight - naturalheight) / 2;
+        }
+        if ((naturalwidth > 0) && (naturalwidth < width))
+            drawleft += (width - naturalwidth) / 2;
+        drawheight = -1;
+    }
+
     if (titlegadget)
-        DRenderElement(elem, rp, state, left, top, -1, height, 0);
+        DRenderElement(elem, rp, state, drawleft, drawtop, -1, drawheight, 0);
     else
         DRenderElement(elem, rp, state, left, top, -1, -1, 0);
 
@@ -997,8 +1060,21 @@ static IPTR windecor_draw_winborder(Class *cl, Object *obj, struct wdpDrawWinBor
                                             window->Width, window->BorderBottom);
         }
 
-        /* Shading borders */
-        if (data->dc->WinFrameStyle > 0)
+        /* Flat, continuous outline around the window and client area. */
+        if (data->dc->WinFrameStyle == FRAME_STYLE_FLAT)
+        {
+            UWORD inner_top = bt > 0 ? bt - 1 : 0;
+
+            if (bl > 0) ShadeLine(dpen, tc, data->dc->UseGradients, rp, di, bc, data->dc->ShadeValues_d, 0, 0, 0, 0, wh - 1);
+            if (bb > 0) ShadeLine(dpen, tc, data->dc->UseGradients, rp, di, bc, data->dc->ShadeValues_d, wh - 1, 0, wh - 1, ww - 1, wh - 1);
+            if (br > 0) ShadeLine(dpen, tc, data->dc->UseGradients, rp, di, bc, data->dc->ShadeValues_d, 0, ww - 1, 0, ww - 1, wh - 1);
+
+            if (bl > 1) ShadeLine(dpen, tc, data->dc->UseGradients, rp, di, bc, data->dc->ShadeValues_d, inner_top, bl - 1, inner_top, bl - 1, wh - bb);
+            if (bb > 1) ShadeLine(dpen, tc, data->dc->UseGradients, rp, di, bc, data->dc->ShadeValues_d, wh - bb, bl - 1, wh - bb, ww - br, wh - bb);
+            if (br > 1) ShadeLine(dpen, tc, data->dc->UseGradients, rp, di, bc, data->dc->ShadeValues_d, inner_top, ww - br, inner_top, ww - br, wh - bb);
+        }
+        /* Original bevelled frame used by existing themes. */
+        else if (data->dc->WinFrameStyle > 0)
         {
             int bbt = bt;
 
@@ -1028,6 +1104,23 @@ static IPTR windecor_draw_winborder(Class *cl, Object *obj, struct wdpDrawWinBor
 }
 
 /**************************************************************************************************/
+static void SetTitleGadgetSize(struct windecor_data *data, struct Gadget *gadget,
+                               struct DecorImage *image, LONG width)
+{
+    gadget->Width = width;
+
+    if (!data->dc->ScaleTitleGadgets)
+    {
+        /* Intuition scales extra title gadgets (including iconify) through
+         * CreateStdSysImage too. Match every image to its allocated space;
+         * otherwise restoring its background can erase the next gadget. */
+        if (gadget->GadgetRender)
+            SetAttrs((Object *)gadget->GadgetRender,
+                     IA_Width, width, IA_Height, image->h, TAG_DONE);
+        gadget->Height = image->h;
+    }
+}
+
 static IPTR windecor_layout_bordergadgets(Class *cl, Object *obj, struct wdpLayoutBorderGadgets *msg)
 {
     struct windecor_data   *data = INST_DATA(cl, obj);
@@ -1061,7 +1154,7 @@ static IPTR windecor_layout_bordergadgets(Class *cl, Object *obj, struct wdpLayo
                     {
                         if (data->dc->GadgetsThreeState) width = (wd->img_mui->w / 3); else width = (wd->img_mui->w >> 2);
 
-                        gadget->Width = width;
+                        SetTitleGadgetSize(data, gadget, wd->img_mui, width);
                         gadget->TopEdge = (refheight - gadget->Height) / 2;
 
                         if (haszoom)
@@ -1092,7 +1185,7 @@ static IPTR windecor_layout_bordergadgets(Class *cl, Object *obj, struct wdpLayo
                     {
                         if (data->dc->GadgetsThreeState) width = (wd->img_popup->w / 3); else width = (wd->img_popup->w >> 2);
 
-                        gadget->Width = width;
+                        SetTitleGadgetSize(data, gadget, wd->img_popup, width);
                         gadget->TopEdge = (refheight - gadget->Height) / 2;
 
                         if ((eb & ETG_MUI) != 0)
@@ -1132,7 +1225,7 @@ static IPTR windecor_layout_bordergadgets(Class *cl, Object *obj, struct wdpLayo
                     {
                         if (data->dc->GadgetsThreeState) width = (wd->img_snapshot->w / 3); else width = (wd->img_snapshot->w >> 2);
 
-                        gadget->Width = width;
+                        SetTitleGadgetSize(data, gadget, wd->img_snapshot, width);
                         gadget->TopEdge = (refheight - gadget->Height) / 2;
 
                         if ((eb & ETG_MUI) != 0)
@@ -1183,7 +1276,7 @@ static IPTR windecor_layout_bordergadgets(Class *cl, Object *obj, struct wdpLayo
                     {
                         if (data->dc->GadgetsThreeState) width = (wd->img_iconify->w / 3); else width = (wd->img_iconify->w >> 2);
 
-                        gadget->Width = width;
+                        SetTitleGadgetSize(data, gadget, wd->img_iconify, width);
                         gadget->TopEdge = (refheight - gadget->Height) / 2;
 
                         if ((eb & ETG_MUI) != 0)
@@ -1239,7 +1332,7 @@ static IPTR windecor_layout_bordergadgets(Class *cl, Object *obj, struct wdpLayo
                     {
                         if (data->dc->GadgetsThreeState) width = (wd->img_lock->w / 3); else width = (wd->img_lock->w >> 2);
 
-                        gadget->Width = width;
+                        SetTitleGadgetSize(data, gadget, wd->img_lock, width);
                         gadget->TopEdge = (refheight - gadget->Height) / 2;
 
                         if ((eb & ETG_MUI) != 0)
@@ -1306,7 +1399,7 @@ static IPTR windecor_layout_bordergadgets(Class *cl, Object *obj, struct wdpLayo
             {
                 case GTYP_CLOSE:
                     if (data->dc->GadgetsThreeState) width = (wd->img_close->w / 3); else width = (wd->img_close->w >> 2);
-                    gadget->Width = width;
+                    SetTitleGadgetSize(data, gadget, wd->img_close, width);
                     wd->closewidth = width;
                     if (data->dc->CloseGadgetOnRight)
                     {
@@ -1316,6 +1409,7 @@ static IPTR windecor_layout_bordergadgets(Class *cl, Object *obj, struct wdpLayo
                     }
                     else
                     {
+                        gadget->Flags &= ~(GFLG_RELWIDTH | GFLG_RELRIGHT);
                         gadget->LeftEdge = data->dc->BarPreGadget_s;
                     }
                     gadget->TopEdge = (refheight - gadget->Height) / 2;
@@ -1323,7 +1417,7 @@ static IPTR windecor_layout_bordergadgets(Class *cl, Object *obj, struct wdpLayo
     
                 case GTYP_WDEPTH:
                     if (data->dc->GadgetsThreeState) width = (wd->img_depth->w / 3); else width = (wd->img_depth->w >> 2);
-                    gadget->Width = width;
+                    SetTitleGadgetSize(data, gadget, wd->img_depth, width);
                     wd->depthwidth = width;
                     if (hasclose && data->dc->CloseGadgetOnRight)
                     {
@@ -1337,7 +1431,7 @@ static IPTR windecor_layout_bordergadgets(Class *cl, Object *obj, struct wdpLayo
     
                 case GTYP_WZOOM:
                     if (data->dc->GadgetsThreeState) width = (wd->img_zoom->w / 3); else width = (wd->img_zoom->w >> 2);
-                    gadget->Width = width;
+                    SetTitleGadgetSize(data, gadget, wd->img_zoom, width);
                     wd->zoomwidth = width;
                     gadget->TopEdge = (refheight - gadget->Height) / 2;
                     if (hasclose && data->dc->CloseGadgetOnRight)
@@ -1495,13 +1589,11 @@ static IPTR windecor_draw_borderpropknob(Class *cl, Object *obj, struct wdpDrawB
     struct PropInfo        *pi = ((struct PropInfo *)gadget->SpecialInfo);
     struct DecorImage        *di = NULL;
     BOOL                    hit = (msg->wdp_Flags & WDF_DBPK_HIT) ? TRUE : FALSE;
-    ULONG                   y, x, bx0, bx1, by0, by1;
-    LONG                    size;
+    ULONG                   bx0, bx1, by0, by1;
     ULONG                   s_col, e_col, arc;
     LONG                    pen = -1;
     struct BitMap          *cachedgadgetbitmap = NULL;
     ULONG                   changetype = CHANGE_NO_CHANGE;
-    ULONG                   subimage = 0;
 
     if (!(pi->Flags & PROPNEWLOOK) || (gadget->Activation && (GACT_RIGHTBORDER | GACT_BOTTOMBORDER) == 0))
     {
@@ -1614,102 +1706,29 @@ static IPTR windecor_draw_borderpropknob(Class *cl, Object *obj, struct wdpDrawB
         }
     }
 
-    /* Drawing knob container */
-    r = msg->wdp_PropRect;
-
-    bx0 = 0;
-    by0 = 0;
-    bx1 = r->MaxX - r->MinX;
-    by1 = r->MaxY - r->MinY;
-
-    if ((pi->Flags & FREEVERT) != 0)
+    /* Both window borders and Zune use the same scrollbar element layout. */
     {
-        struct DecoratorElement *welems = wd->dts->dts_Elements;
+        struct Rectangle track, knob;
+        ULONG flags = 0;
 
-        if (window->Flags & (WFLG_WINDOWACTIVE | WFLG_TOOLBOX)) subimage = 0; else subimage = 1;
-        y = by0;
-        size = by1 - by0 - data->dc->ContainerTop_s - data->dc->ContainerBottom_s + 1;
-        y = DRenderElement(&welems[DECOR_ELEM_VContainerTop], rp, subimage, bx0, y, 0, data->dc->ContainerTop_s, 0);
-        if (size > 0) y = DRenderElement(&welems[DECOR_ELEM_VContainerTile], rp, subimage, bx0, y, 0, size, 0);
-
-        y = DRenderElement(&welems[DECOR_ELEM_VContainerBottom], rp, subimage, bx0, y, 0, data->dc->ContainerBottom_s, 0);
-
-    }
-    else if ((pi->Flags & FREEHORIZ) != 0)
-    {
-        struct DecoratorElement *welems = wd->dts->dts_Elements;
-
-        if (window->Flags & (WFLG_WINDOWACTIVE | WFLG_TOOLBOX)) subimage = 0; else subimage = 1;
-        x = bx0;
-        size = bx1 - bx0 - data->dc->ContainerLeft_s - data->dc->ContainerRight_s + 1;
-        x = DRenderElement(&welems[DECOR_ELEM_HContainerLeft], rp, subimage, x, by0, data->dc->ContainerLeft_s, 0, 0);
-        if (size > 0) x = DRenderElement(&welems[DECOR_ELEM_HContainerTile], rp, subimage, x, by0, size, 0, 0);
-        x = DRenderElement(&welems[DECOR_ELEM_HContainerRight], rp, subimage, x, by0, data->dc->ContainerRight_s, 0, 0);
-    }
-
-
-    /* Drawing knob */
-    bx0 = msg->wdp_PropRect->MinX;
-    by0 = msg->wdp_PropRect->MinY;
-    bx1 = msg->wdp_PropRect->MaxX;
-    by1 = msg->wdp_PropRect->MaxY;
-
-    r = msg->wdp_RenderRect;
-    if ((pi->Flags & FREEVERT) != 0)
-    {
-        struct DecoratorElement *welems = wd->dts->dts_Elements;
-
-        if (hit) subimage = 1; else if (window->Flags & (WFLG_WINDOWACTIVE | WFLG_TOOLBOX)) subimage = 0; else subimage = 2;
-        y = r->MinY - by0;
-        size = r->MaxY - r->MinY - data->dc->KnobTop_s - data->dc->KnobBottom_s + 1;
-
-        y = DRenderElement(&welems[DECOR_ELEM_VKnobTop], rp, subimage, r->MinX - bx0, y, 0, data->dc->KnobTop_s, 0);
-        if (size > 0)
+        track.MinX = track.MinY = 0;
+        track.MaxX = bx1 - bx0;
+        track.MaxY = by1 - by0;
+        knob = *msg->wdp_RenderRect;
+        knob.MinX -= bx0;
+        knob.MaxX -= bx0;
+        knob.MinY -= by0;
+        knob.MaxY -= by0;
+        if (pi->Flags & FREEHORIZ) flags |= DT_SCROLLBAR_HORIZONTAL;
+        if (window->Flags & (WFLG_WINDOWACTIVE | WFLG_TOOLBOX)) flags |= DT_SCROLLBAR_ACTIVE;
+        if (hit) flags |= DT_SCROLLBAR_PRESSED;
+        if (!DTDrawScrollbar(wd->dts, rp, &track, &knob, flags))
         {
-            if (size > data->dc->KnobVertGripper_s)
-            {
-                size = size - data->dc->KnobVertGripper_s;
-                int size_bak = size;
-                size = size / 2;
-                if (size > 0) y = DRenderElement(&welems[DECOR_ELEM_VKnobTileTop], rp, subimage, r->MinX - bx0, y, 0, size, 0);
-                y = DRenderElement(&welems[DECOR_ELEM_VKnobGripper], rp, subimage, r->MinX - bx0, y, 0, data->dc->KnobVertGripper_s, 0);
-                size = size_bak - size;
-                if (size > 0) y = DRenderElement(&welems[DECOR_ELEM_VKnobTileBottom], rp, subimage, r->MinX - bx0, y, 0, size, 0);
-            }
-            else
-            {
-                y = DRenderElement(&welems[DECOR_ELEM_VKnobTileTop], rp, subimage, r->MinX - bx0, y, 0, size, 0);
-            }
+            if (changetype != CHANGE_NO_SIZE_CHANGE)
+                FreeBitMap(rp->BitMap);
+            FreeRastPort(rp);
+            return DoSuperMethodA(cl, obj, (Msg)msg);
         }
-        y = DRenderElement(&welems[DECOR_ELEM_VKnobBottom], rp, subimage, r->MinX - bx0, y, 0, data->dc->KnobBottom_s, 0);
-    }
-    else if ((pi->Flags & FREEHORIZ) != 0)
-    {
-        struct DecoratorElement *welems = wd->dts->dts_Elements;
-
-        if (hit) subimage = 1; else if (window->Flags & (WFLG_WINDOWACTIVE | WFLG_TOOLBOX)) subimage = 0; else subimage = 2;
-        x = r->MinX - bx0;
-        size = r->MaxX - r->MinX - data->dc->KnobLeft_s - data->dc->KnobRight_s + 1;
-        x = DRenderElement(&welems[DECOR_ELEM_HKnobLeft], rp, subimage, x, r->MinY - by0, data->dc->KnobLeft_s, 0, 0);
-
-        if (size > 0)
-        {
-            if (size > data->dc->KnobHorGripper_s)
-            {
-                size = size - data->dc->KnobHorGripper_s;
-                int size_bak = size;
-                size = size / 2;
-                if (size > 0) x = DRenderElement(&welems[DECOR_ELEM_HKnobTileLeft], rp, subimage, x, r->MinY - by0, size, 0, 0);
-                x = DRenderElement(&welems[DECOR_ELEM_HKnobGripper], rp, subimage, x, r->MinY - by0, data->dc->KnobHorGripper_s, 0, 0);
-                size = size_bak - size;
-                if (size > 0) x = DRenderElement(&welems[DECOR_ELEM_HKnobTileRight], rp, subimage, x, r->MinY - by0, size, 0, 0);
-            }
-            else
-            {
-                x = DRenderElement(&welems[DECOR_ELEM_HKnobTileRight], rp, subimage, x, r->MinY - by0, size, 0, 0);
-            }
-        }
-        x = DRenderElement(&welems[DECOR_ELEM_HKnobRight], rp, subimage, x, r->MinY - by0, data->dc->KnobRight_s, 0, 0);
     }
 
     /* Final blitting of gadget bitmap to window rast port */
@@ -1851,7 +1870,8 @@ static IPTR windecor_getdefsizes(Class *cl, Object *obj, struct wdpGetDefSizeSys
                 *msg->wdp_Height = n->h;
             }
 
-            if(titlegadget && (msg->wdp_ReferenceFont->tf_YSize + 2 > data->dc->BarHeight))
+            if(data->dc->ScaleTitleGadgets && titlegadget &&
+               (msg->wdp_ReferenceFont->tf_YSize + 2 > data->dc->BarHeight))
             {
                 /* Scale height so that the gadget is not proportionally resized (so that width does not change) */
                 *msg->wdp_Height *= msg->wdp_ReferenceFont->tf_YSize + 2;

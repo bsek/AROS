@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include <intuition/cghooks.h>
+#include <intuition/imageclass.h>
 
 #include <libraries/decorator.h>
 #include <proto/decorator.h>
@@ -371,17 +372,23 @@ static IPTR scrdecor_draw_screenbar(Class *cl, Object *obj, struct sdpDrawScreen
     {
         struct TextExtent te;
 
+        /* Keep title measurement and drawing on the same screen font.  The
+         * bar RastPort may still carry a font left by an earlier client. */
+        SetFont(rp, dri->dri_Font);
+        SetDrMd(rp, JAM1);
+
         len = strlen(scr->Title);
 
         if ((len = TextFit(rp, scr->Title, len, &te, NULL, 1, right - data->dc->STitleOffset, scr->BarHeight)) != 0)
         {
             UWORD tx = data->dc->STitleOffset;
-            UWORD tymax = scr->BarHeight - (dri->dri_Font->tf_YSize - dri->dri_Font->tf_Baseline) - 1;
-            UWORD ty = ((scr->BarHeight + dri->dri_Font->tf_Baseline - 1) >> 1);
+            LONG tymax = (LONG)scr->BarHeight -
+                         (dri->dri_Font->tf_YSize - dri->dri_Font->tf_Baseline) - 1;
+            LONG ty = scr->BarVBorder +
+                      ((LONG)scr->BarHeight - dri->dri_Font->tf_YSize) / 2 +
+                      dri->dri_Font->tf_Baseline + data->dc->ScreenTitleOffsetY;
             if (ty > tymax) ty = tymax;
-
-            SetFont(rp, msg->sdp_Dri->dri_Font);
-            SetDrMd(rp, JAM1);
+            if (ty < 0) ty = 0;
 
             if (!(sd->truecolor) || ((data->dc->STitleOutline == FALSE) && (data->dc->STitleShadow == FALSE)))
             {
@@ -490,6 +497,7 @@ static IPTR scrdecor_getdefsize_sysimage(Class *cl, Object *obj, struct sdpGetDe
 
 static IPTR scrdecor_draw_sysimage(Class *cl, Object *obj, struct sdpDrawSysImage *msg)
 {
+    struct scrdecor_data  *data = INST_DATA(cl, obj);
     struct ScreenData      *sd = (struct ScreenData *) msg->sdp_UserBuffer;
 
     struct RastPort        *rp = msg->sdp_RPort;
@@ -505,7 +513,26 @@ static IPTR scrdecor_draw_sysimage(Class *cl, Object *obj, struct sdpDrawSysImag
             sd->img_sdepth ? "themed" : "default", rp->BitMap ? GetBitMapAttr(rp->BitMap, BMA_WIDTH) : 0, rp->BitMap ? GetBitMapAttr(rp->BitMap, BMA_HEIGHT) : 0));
         if (sd->img_sdepth)
         {
-            DRenderElement(&sd->dts->dts_Elements[DECOR_ELEM_ScrDepth], rp, state, left, top, width, height, 0);
+            if (!data->dc->ScaleTitleGadgets)
+            {
+                LONG naturalwidth = sd->img_sdepth->w >> 1;
+                LONG naturalheight = sd->img_sdepth->h;
+
+                /* A larger screen font may enlarge the screen bar and the
+                 * SysImage container.  Keep the theme pixels at their native
+                 * size and centre them in that container. */
+                if (width > naturalwidth)
+                    left += (width - naturalwidth) >> 1;
+                if (height > naturalheight)
+                    top += (height - naturalheight) >> 1;
+                DRenderElement(&sd->dts->dts_Elements[DECOR_ELEM_ScrDepth],
+                               rp, state, left, top, -1, -1, 0);
+            }
+            else
+            {
+                DRenderElement(&sd->dts->dts_Elements[DECOR_ELEM_ScrDepth],
+                               rp, state, left, top, width, height, 0);
+            }
         }
         else return DoSuperMethodA(cl, obj, (Msg) msg);
     }
@@ -526,13 +553,32 @@ static IPTR scrdecor_layoutscrgadgets(Class *cl, Object *obj, struct sdpLayoutSc
         switch(gadget->GadgetType & GTYP_SYSTYPEMASK)
         {
             case GTYP_SDEPTH:
+            {
+                LONG barheight = gadget->Height;
+                LONG naturalwidth = sd->img_sdepth->w >> 1;
+                LONG naturalheight = sd->img_sdepth->h;
+
+                if (!data->dc->ScaleTitleGadgets)
+                {
+                    if (gadget->GadgetRender)
+                    {
+                        SetAttrs((Object *)gadget->GadgetRender,
+                                 IA_Width, naturalwidth,
+                                 IA_Height, naturalheight,
+                                 TAG_DONE);
+                    }
+                    gadget->Width = naturalwidth;
+                }
+
                 gadget->LeftEdge = -(gadget->Width + data->dc->SBarGadPost_s);
-                gadget->TopEdge = (data->dc->SBarHeight - sd->img_sdepth->h) >> 1;
+                gadget->Height = naturalheight;
+                gadget->TopEdge = (barheight - gadget->Height) >> 1;
                 gadget->Flags &= ~GFLG_RELWIDTH;
                 gadget->Flags |= GFLG_RELRIGHT;
-                D(bug("[screendecor] layoutscrgadgets: depth gadget %ux%u -> LeftEdge %d (rel right, GadPost %u) TopEdge %d (SBarHeight %u, image h %u)\n",
-                    gadget->Width, gadget->Height, gadget->LeftEdge, data->dc->SBarGadPost_s, gadget->TopEdge, data->dc->SBarHeight, sd->img_sdepth->h));
+                D(bug("[screendecor] layoutscrgadgets: depth gadget %ux%u -> LeftEdge %d (rel right, GadPost %u) TopEdge %d (bar height %u, image h %u)\n",
+                    gadget->Width, gadget->Height, gadget->LeftEdge, data->dc->SBarGadPost_s, gadget->TopEdge, barheight, sd->img_sdepth->h));
                 break;
+            }
         }
 
         if (msg->sdp_Flags & SDF_LSG_MULTIPLE)
@@ -558,17 +604,27 @@ static IPTR scrdecor_initscreen(Class *cl, Object *obj, struct sdpInitScreen *ms
 
     BOOL truecolor = sd->truecolor;
 
-    /*
-     * This depends on openwindow.c adding font height to w->BorderTop.
-     * It allows the window title bar to grow when font is bigger than decoration defined height
-     */
-    if ((msg->sdp_FontHeight + 2) > data->dc->BarHeight)
-        msg->sdp_WBorTop = 1;
-    else
-        msg->sdp_WBorTop = data->dc->BarHeight - 1 - msg->sdp_FontHeight;
+    /* openwindow.c adds the font height and one row to WBorTop. Keep the
+     * theme's combined vertical padding as fonts grow, with BarHeight as the
+     * minimum window title-bar height. */
+    {
+        ULONG windowbarheight = msg->sdp_FontHeight + data->dc->WindowTitlePaddingY;
 
-    /* Allow scaling title bar above decoration defined height */
-    msg->sdp_BarHeight = msg->sdp_FontHeight > (data->dc->SBarHeight - 1) ? msg->sdp_FontHeight : (data->dc->SBarHeight - 1);
+        if (windowbarheight < data->dc->BarHeight)
+            windowbarheight = data->dc->BarHeight;
+        if (windowbarheight <= msg->sdp_FontHeight)
+            windowbarheight = msg->sdp_FontHeight + 1;
+        msg->sdp_WBorTop = windowbarheight - msg->sdp_FontHeight - 1;
+    }
+
+    /* The Screen Bar layer is one row taller than BarHeight. */
+    {
+        ULONG screenbarheight = msg->sdp_FontHeight + data->dc->ScreenTitlePaddingY;
+
+        if (screenbarheight < data->dc->SBarHeight)
+            screenbarheight = data->dc->SBarHeight;
+        msg->sdp_BarHeight = screenbarheight - 1;
+    }
 
     msg->sdp_BarHBorder = 1;
     msg->sdp_WBorLeft = data->dc->LeftBorder;

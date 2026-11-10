@@ -10,6 +10,7 @@ FILES := \
         themeimages \
         themeelements \
         themescreen \
+        scrollbar \
         theme
 
 #MM workbench-libs-decortheme : includes linklibs workbench-libs-decorator-includes

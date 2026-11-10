@@ -123,6 +123,8 @@ static void LoadMenuConfig(STRPTR path, CONST_STRPTR name, struct DecorConfig * 
     dc->MenuInnerRight = 0;
     dc->MenuInnerBottom = 0;
     dc->MenuHighlightTint = 0x770044dd;
+    dc->MenuBackgroundTransparency = 20;
+    dc->MenuBarUseScreenTitle = FALSE;
     }
 
     lock = Lock(path, ACCESS_READ);
@@ -178,6 +180,18 @@ static void LoadMenuConfig(STRPTR path, CONST_STRPTR name, struct DecorConfig * 
                 else if ((v = strstr(line, "HighlightTint ")) == line)
                 {
                     GetColors(v, &dc->MenuHighlightTint, NULL);
+                }
+                else if ((v = strstr(line, "BackgroundTransparency ")) == line)
+                {
+                    dc->MenuBackgroundTransparency = GetInt(v);
+                    if (dc->MenuBackgroundTransparency < 0)
+                        dc->MenuBackgroundTransparency = 0;
+                    else if (dc->MenuBackgroundTransparency > 100)
+                        dc->MenuBackgroundTransparency = 100;
+                }
+                else if ((v = strstr(line, "BarUsesScreenTitle ")) == line)
+                {
+                    dc->MenuBarUseScreenTitle = GetBool(v, "Yes");
                 }
             }
         }
@@ -324,6 +338,13 @@ static void LoadSystemConfig(STRPTR path, CONST_STRPTR name, struct DecorConfig 
     dc->LUTBaseColors_d = 0x00888888;
     dc->STitleColorText = 0xFFFFFFFF;
     dc->STitleColorShadow = 0xFFFFFFFF;
+    dc->WindowTitleOffsetY = 0;
+    dc->ScreenTitleOffsetY = 0;
+    /* Combined vertical padding. These defaults preserve the historical
+       font + 2 window bar and font + 1 screen bar growth rules. */
+    dc->WindowTitlePaddingY = 2;
+    dc->ScreenTitlePaddingY = 1;
+    dc->ScaleTitleGadgets = TRUE;
     }
 
     D(bug("Decoration/LoadSystemConfig: dc initialized\n"));
@@ -360,6 +381,14 @@ static void LoadSystemConfig(STRPTR path, CONST_STRPTR name, struct DecorConfig 
                 } else if ((v = strstr(line, "WindowTitleMode ")) == line) {
                     dc->TitleOutline = GetBool(v, "Outline");
                     dc->TitleShadow = GetBool(v, "Shadow");
+                } else if ((v = strstr(line, "WindowTitleOffsetY ")) == line) {
+                    dc->WindowTitleOffsetY = GetInt(v);
+                } else if ((v = strstr(line, "WindowTitlePaddingY ")) == line) {
+                    dc->WindowTitlePaddingY = GetInt(v);
+                    if (dc->WindowTitlePaddingY < 0)
+                        dc->WindowTitlePaddingY = 0;
+                } else if ((v = strstr(line, "ScaleTitleGadgets ")) == line) {
+                    dc->ScaleTitleGadgets = GetBool(v, "Yes");
                 } else if ((v = strstr(line, "FillTitleBar ")) == line) {
                     dc->FillTitleBar = GetBool(v, "Yes");
                 } else if ((v = strstr(line, "BarMasking ")) == line) {
@@ -493,6 +522,12 @@ static void LoadSystemConfig(STRPTR path, CONST_STRPTR name, struct DecorConfig 
                 } else if ((v = strstr(line, "ScreenTitleMode ")) == line) {
                     dc->STitleOutline = GetBool(v, "Outline");
                     dc->STitleShadow = GetBool(v, "Shadow");
+                } else if ((v = strstr(line, "ScreenTitleOffsetY ")) == line) {
+                    dc->ScreenTitleOffsetY = GetInt(v);
+                } else if ((v = strstr(line, "ScreenTitlePaddingY ")) == line) {
+                    dc->ScreenTitlePaddingY = GetInt(v);
+                    if (dc->ScreenTitlePaddingY < 0)
+                        dc->ScreenTitlePaddingY = 0;
                 }
             }
         }

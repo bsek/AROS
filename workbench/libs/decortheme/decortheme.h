@@ -187,6 +187,15 @@ struct DecorConfig
     LONG    DecorVers;   /* version of the theme layout the theme is written for */
     LONG    DefaultSize;    /* image size the theme is meant to be used with */
     LONG    ImageSize;      /* image size this configuration was loaded for */
+
+    /* Version 2 extensions. Keep new fields at the end for ABI compatibility. */
+    LONG    MenuBackgroundTransparency;
+    LONG    WindowTitleOffsetY;
+    LONG    ScreenTitleOffsetY;
+    LONG    WindowTitlePaddingY;
+    LONG    ScreenTitlePaddingY;
+    BOOL    MenuBarUseScreenTitle;
+    BOOL    ScaleTitleGadgets;
 };
 
 /* Holds all images used for screen, window and menu decoration */
@@ -297,6 +306,12 @@ struct DecorImages
 #define DECOR_ELEM_WinBarNormal         57
 
 #define DECOR_NUM_ELEMENTS              58
+
+/* DTDrawScrollbar flags (decortheme.library 2.1). The caller restores the
+ * background first and supplies inclusive track/knob rectangles in rp. */
+#define DT_SCROLLBAR_HORIZONTAL (1UL << 0)
+#define DT_SCROLLBAR_ACTIVE     (1UL << 1)
+#define DT_SCROLLBAR_PRESSED    (1UL << 2)
 
 /* ========== Theme Instance ========== */
 /* A fully loaded theme: configuration, images and the element
