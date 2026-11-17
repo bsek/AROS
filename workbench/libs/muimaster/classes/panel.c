@@ -250,6 +250,25 @@
 *       remaining synchronous event path.
 *
 */
+/****** Panel.mui/MUIA_Panel_TitleObject ************
+*
+*   NAME
+*       MUIA_Panel_TitleObject
+*
+*   FUNCTION
+*       Put a custom object (for example a group of buttons) in the title
+*       bar, right of the title text.
+*
+*   INPUTS
+*       Initialize only, Object pointer; the panel takes ownership.
+*
+*   NOTES
+*       Only used with MUIV_Panel_Title_Top and a MUIA_Panel_Title; otherwise
+*       the object is disposed. The separator then spans the whole bar and
+*       still follows MUIA_Panel_DrawSeparator. The object stays visible when
+*       the panel is collapsed.
+*
+*/
 /****** Panel.mui/MUIA_Panel_Draggable ************
 *
 *   NAME
@@ -1586,6 +1605,7 @@ IPTR Panel__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
     BOOL show_separator = TRUE;
     BOOL draw_state_indicator = FALSE;
     struct Hook *title_clicked_hook = NULL;
+    Object *title_object = NULL;
 
     for (tags = msg->ops_AttrList; (tag = NextTagItem(&tags));) {
         switch (tag->ti_Tag) {
@@ -1599,6 +1619,7 @@ IPTR Panel__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
         case MUIA_Panel_DrawSeparator: show_separator = tag->ti_Data; break;
         case MUIA_Panel_DrawStateIndicator: draw_state_indicator = tag->ti_Data; break;
         case MUIA_Panel_TitleClickedHook: title_clicked_hook = (struct Hook *) tag->ti_Data; break;
+        case MUIA_Panel_TitleObject: title_object = (Object *) tag->ti_Data; break;
         case MUIA_Draggable: {
             Object *drag_handle = Panel_CreateDragHandle(cl, obj, title_position);
             if (drag_handle) {
@@ -1619,14 +1640,45 @@ IPTR Panel__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
             MUIA_PanelTitle_Vertical, title_vertical,
             MUIA_PanelTitle_Collapsible, collapsible,
             MUIA_PanelTitle_Collapsed, collapsed,
-            MUIA_PanelTitle_ShowSeparator, show_separator,
+            MUIA_PanelTitle_ShowSeparator, show_separator && !title_object,
             MUIA_PanelTitle_DrawStateIndicator, draw_state_indicator,
             MUIA_PanelTitle_ClickHook, title_clicked_hook, TAG_DONE);
 
-        if (data->title_obj) {
-            /* Add title object as child */
-            DoMethod(obj, OM_ADDMEMBER, data->title_obj);
+        data->title_bar = data->title_obj;
+
+        /* A custom title object (e.g. buttons) goes right of the text, in a
+           bar that carries the separator across the full width */
+        if (data->title_obj && title_object && title_position == MUIV_Panel_Title_Top) {
+            data->title_bar = MUI_NewObject(MUIC_Group,
+                MUIA_Group_Spacing, 0,
+                Child, (IPTR) MUI_NewObject(MUIC_Group,
+                    MUIA_Group_Horiz, TRUE,
+                    MUIA_Group_SameWidth, FALSE,
+                    Child, (IPTR) data->title_obj,
+                    Child, (IPTR) title_object,
+                    TAG_DONE),
+                Child, (IPTR) (data->title_sep = MUI_NewObject(MUIC_Rectangle,
+                    MUIA_Rectangle_HBar, TRUE,
+                    MUIA_FixHeight, 2,
+                    MUIA_ShowMe, show_separator,
+                    TAG_DONE)),
+                TAG_DONE);
+            if (!data->title_bar) {
+                /* The group disposed its children on failure */
+                data->title_obj = NULL;
+                data->title_sep = NULL;
+            }
+        } else if (title_object) {
+            /* Not usable here: we own it, so dispose it */
+            MUI_DisposeObject(title_object);
         }
+
+        if (data->title_bar) {
+            /* Add title as child */
+            DoMethod(obj, OM_ADDMEMBER, data->title_bar);
+        }
+    } else if (title_object) {
+        MUI_DisposeObject(title_object);
     }
 
     return (IPTR) obj;
@@ -1663,14 +1715,14 @@ void Panel__Sort_Children(struct IClass *cl, Object *obj)
             if (data->drag_handle) {
                 child_array[i++] = data->drag_handle;
             }
-            if (data->title_obj) {
-                child_array[i++] = data->title_obj;
+            if (data->title_bar) {
+                child_array[i++] = data->title_bar;
             }
 
             /* Second pass: Add all other children in their original order */
             cstate = children->mlh_Head;
             while ((child = NextObject((APTR *) &cstate))) {
-                if (child != data->title_obj && child != data->drag_handle) {
+                if (child != data->title_bar && child != data->drag_handle) {
                     child_array[i++] = child;
                 }
             }
@@ -1731,7 +1783,9 @@ IPTR Panel__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
             }
             break;
         case MUIA_Panel_DrawSeparator:
-            if (data->title_obj) {
+            if (data->title_sep) {
+                set(data->title_sep, MUIA_ShowMe, tag->ti_Data);
+            } else if (data->title_obj) {
                 set(data->title_obj, MUIA_PanelTitle_ShowSeparator, tag->ti_Data);
             }
             break;
@@ -1786,7 +1840,7 @@ IPTR Panel__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
                     APTR cstate = children->mlh_Head;
                     while ((child = NextObject((APTR *) &cstate))) {
                         /* Keep title and drag handle visible even when collapsed */
-                        if (child != data->title_obj && child != data->drag_handle) {
+                        if (child != data->title_bar && child != data->drag_handle) {
                             set(child, MUIA_ShowMe, !(BOOL)tag->ti_Data);
                         }
                     }
@@ -1932,7 +1986,7 @@ IPTR Panel__MUIM_Setup(struct IClass *cl, Object *obj, struct MUIP_Setup *msg)
             APTR cstate = children->mlh_Head;
             while ((child = NextObject((APTR *) &cstate))) {
                 /* Keep title and drag handle visible even when collapsed */
-                if (child != data->title_obj && child != data->drag_handle) {
+                if (child != data->title_bar && child != data->drag_handle) {
                     set(child, MUIA_ShowMe, FALSE);
                 }
             }

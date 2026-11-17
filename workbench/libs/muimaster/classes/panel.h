@@ -30,6 +30,7 @@
 #define MUIA_Panel_TitleClickedHook     (TAG_USER | 0x4000000E)
 #define MUIA_Panel_Draggable            (TAG_USER | 0x4000000F)
 #define MUIA_Panel_DrawStateIndicator   (TAG_USER | 0x40000010)
+#define MUIA_Panel_TitleObject          (TAG_USER | 0x40000011)
 
 /* Title position values */
 #define MUIV_Panel_Title_None       0
