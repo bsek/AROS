@@ -20,6 +20,7 @@
 #define MUIA_PanelGroup_AllowMultiple   (TAG_USER | 0x41000003)
 #define MUIA_PanelGroup_ExpandedPanel   (TAG_USER | 0x41000005)
 #define MUIA_PanelGroup_DragReordering  (TAG_USER | 0x41000006)
+#define MUIA_PanelGroup_Resizable       (TAG_USER | 0x41000007)
 
 /* PanelGroup methods */
 #define MUIM_PanelGroup_CollapsePanel   (TAG_USER | 0x41000101)
