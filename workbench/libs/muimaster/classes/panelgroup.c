@@ -49,9 +49,9 @@
 *   BUGS
 *       Tracking allocation failures are not reported reliably. Drag
 *       reordering expects Handle -> Panel -> PanelGroup; dragging Panel itself
-*       is not accepted. Mixed child types can disrupt position calculations.
-*       A successful drop result need not mean a move; tracking order remains
-*       unchanged. The internal acceptance helper requires a non-NULL object.
+*       is not accepted. Drop positions count shown Panel/DragHandle children
+*       only; other children keep their slots. A successful drop result need not mean
+*       a move; tracking order remains unchanged. The internal acceptance helper requires a non-NULL object.
 *
 */
 /****** PanelGroup.mui/MUIA_PanelGroup_AllowMultiple ************
@@ -150,11 +150,30 @@
 *   NOTES
 *       Sets this group Dropable and inherited Draggable on tracked objects;
 *       newly tracked objects are made draggable only when enabled. For Panel
-*       this controls its DragHandle path, not MUIA_Panel_Draggable. Use a
-*       vertical group of Panel children with handles: the drag query expects
-*       handle -> Panel -> this group. Mixed non-panel children are not indexed
-*       consistently. Get returns TRUE with the option, not proof of successful
+*       this controls its DragHandle path, not MUIA_Panel_Draggable. Works in
+*       vertical and horizontal groups of Panel children with handles: the drag
+*       query expects handle -> Panel -> this group. Get returns TRUE with the option, not proof of successful
 *       handle creation or drop.
+*
+*/
+/****** PanelGroup.mui/MUIA_PanelGroup_Resizable ************
+*
+*   NAME
+*       MUIA_PanelGroup_Resizable
+*
+*   FUNCTION
+*       Keep a Balance object between each pair of adjacent children so the
+*       user can resize them against each other.
+*
+*   INPUTS
+*       Initialize, set and get, BOOL normalized; default FALSE.
+*
+*   NOTES
+*       The group owns these Balance objects: it creates and disposes them
+*       and rebuilds them after OM_ADDMEMBER, OM_REMMEMBER, drag reordering
+*       and every ExitChange. Balances only go between shown children, so
+*       change MUIA_ShowMe of children inside InitChange/ExitChange. Do not
+*       add Balance objects of your own to a resizable PanelGroup.
 *
 */
 /****** PanelGroup.mui/MUIM_PanelGroup_CollapsePanel ************
@@ -430,6 +449,120 @@ static void UpdatePanelStates(struct IClass *cl, Object *obj)
     }
 }
 
+static IPTR Panelgroup__MUIM_Panelgroup_AcceptsPanel(Object *panel);
+
+static BOOL IsBalance(Object *child)
+{
+    struct IClass *BalanceClass = MUI_GetClass(MUIC_Balance);
+
+    return BalanceClass && OCLASS(child) == BalanceClass;
+}
+
+static BOOL IsShown(Object *child)
+{
+    IPTR showme = TRUE;
+
+    get(child, MUIA_ShowMe, &showme);
+    return showme ? TRUE : FALSE;
+}
+
+/* Panels that take part in drag reordering: tracked kinds that are shown */
+static BOOL IsVisiblePanel(Object *child)
+{
+    return IsShown(child) && Panelgroup__MUIM_Panelgroup_AcceptsPanel(child);
+}
+
+static BOOL IsHorizontal(Object *obj)
+{
+    IPTR horiz = FALSE;
+
+    get(obj, MUIA_Group_Horiz, &horiz);
+    return horiz ? TRUE : FALSE;
+}
+
+/*
+ * Drop every Balance child, then (if resizable) put a new one between each
+ * pair of shown children; hidden children keep their place. Callers bracket
+ * with InitChange/ExitChange when set up.
+ */
+/* Balances already sit exactly between shown children? (hidden ones ignored) */
+static BOOL BalancesInPlace(struct PanelGroup_DATA *data, struct MinList *children)
+{
+    Object *child;
+    APTR cstate = children->mlh_Head;
+    BOOL want_balance = FALSE, after_balance = FALSE;
+
+    while ((child = NextObject(&cstate))) {
+        if (IsBalance(child)) {
+            if (!data->resizable || !want_balance || after_balance)
+                return FALSE;
+            after_balance = TRUE;
+        } else if (IsShown(child)) {
+            if (data->resizable && want_balance && !after_balance)
+                return FALSE;
+            want_balance = TRUE;
+            after_balance = FALSE;
+        }
+    }
+    return !after_balance;
+}
+
+static void SyncBalances(struct IClass *cl, Object *obj)
+{
+    struct PanelGroup_DATA *data = INST_DATA(cl, obj);
+    struct MinList *children;
+    Object *child, **all, **order;
+    APTR cstate;
+    ULONG count = 0, i, n;
+
+    get(obj, MUIA_Group_ChildList, &children);
+    if (!children || BalancesInPlace(data, children))
+        return;
+
+    data->syncing = TRUE;
+
+    cstate = children->mlh_Head;
+    while ((child = NextObject(&cstate))) {
+        if (IsBalance(child)) {
+            DoMethod(obj, OM_REMMEMBER, (IPTR) child);
+            MUI_DisposeObject(child);
+        } else
+            count++;
+    }
+
+    if (data->resizable && count > 1
+        && (all = AllocVec(sizeof(Object *) * count, MEMF_ANY))) {
+        if ((order = AllocVec(sizeof(Object *) * (2 * count + 1), MEMF_CLEAR))) {
+            i = 0;
+            cstate = children->mlh_Head;
+            while ((child = NextObject(&cstate)) && i < count)
+                all[i++] = child;
+
+            BOOL seen = FALSE;
+
+            n = 1;
+            for (i = 0; i < count; i++) {
+                Object *balance;
+
+                if (IsShown(all[i])) {
+                    if (seen && (balance = MUI_NewObject(MUIC_Balance, TAG_DONE))) {
+                        DoMethod(obj, OM_ADDMEMBER, (IPTR) balance);
+                        order[n++] = balance;
+                    }
+                    seen = TRUE;
+                }
+                order[n++] = all[i];
+            }
+            order[0] = (Object *) MUIM_Group_Sort;
+            DoMethodA(obj, (Msg) order);
+            FreeVec(order);
+        }
+        FreeVec(all);
+    }
+
+    data->syncing = FALSE;
+}
+
 /*
  * Delegate Group, initialize tracking defaults, parse options/pointer, set
  * Dropable and scan direct children. Return object or zero on superclass
@@ -489,6 +622,7 @@ IPTR PanelGroup__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
                 data->layout_dirty = TRUE;
             }
             break;
+        case MUIA_PanelGroup_Resizable: data->resizable = tag->ti_Data ? TRUE : FALSE; break;
         }
     }
 
@@ -496,6 +630,9 @@ IPTR PanelGroup__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
     set(obj, MUIA_Dropable, data->drag_reordering);
 
     DoMethod(obj, MUIM_PanelGroup_ScanPanels);
+    if (data->resizable)
+        SyncBalances(cl, obj);
+    data->constructed = TRUE;
     return (IPTR) obj;
 }
 
@@ -597,6 +734,15 @@ IPTR PanelGroup__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
             }
             break;
 
+        case MUIA_PanelGroup_Resizable:
+            if (data->resizable != (tag->ti_Data ? TRUE : FALSE)) {
+                data->resizable = tag->ti_Data ? TRUE : FALSE;
+                DoMethod(obj, MUIM_Group_InitChange);
+                SyncBalances(cl, obj);
+                DoMethod(obj, MUIM_Group_ExitChange);
+            }
+            break;
+
         case MUIA_PanelGroup_CollapseAll:
             if (tag->ti_Data) {
                 DoMethod(obj, MUIM_PanelGroup_CollapsePanel, NULL);
@@ -635,6 +781,7 @@ IPTR PanelGroup__OM_GET(struct IClass *cl, Object *obj, struct opGet *msg)
     case MUIA_PanelGroup_AllowMultiple: *msg->opg_Storage = data->allow_multiple; return TRUE;
     case MUIA_PanelGroup_ExpandedPanel: *msg->opg_Storage = (IPTR) data->expanded_panel; return TRUE;
     case MUIA_PanelGroup_DragReordering: *msg->opg_Storage = data->drag_reordering; return TRUE;
+    case MUIA_PanelGroup_Resizable: *msg->opg_Storage = data->resizable; return TRUE;
     }
 
     return DoSuperMethodA(cl, obj, (Msg) msg);
@@ -664,6 +811,10 @@ IPTR PanelGroup__MUIM_Group_ExitChange(struct IClass *cl, Object *obj, Msg msg)
     struct PanelGroup_DATA *data = INST_DATA(cl, obj);
     IPTR result;
 
+    /* Children may have been shown/hidden: put the Balances where they belong */
+    if (data->resizable && data->constructed && !data->syncing)
+        SyncBalances(cl, obj);
+
     result = DoSuperMethodA(cl, obj, msg);
 
     if (data->layout_dirty) {
@@ -675,6 +826,43 @@ IPTR PanelGroup__MUIM_Group_ExitChange(struct IClass *cl, Object *obj, Msg msg)
         data->layout_dirty = FALSE;
     }
 
+    return result;
+}
+
+/*
+ * Track Panel children added after construction and keep the Balances in
+ * place. opMember, MUIP_Group_AddHead/AddTail all carry the child first.
+ */
+IPTR PanelGroup__OM_ADDMEMBER(struct IClass *cl, Object *obj, struct opMember *msg)
+{
+    struct PanelGroup_DATA *data = INST_DATA(cl, obj);
+    IPTR result = DoSuperMethodA(cl, obj, (Msg) msg);
+
+    if (data->constructed && !data->syncing) {
+        if (Panelgroup__MUIM_Panelgroup_AcceptsPanel(msg->opam_Object))
+            DoMethod(obj, MUIM_PanelGroup_AddPanel, (IPTR) msg->opam_Object);
+        if (data->resizable)
+            SyncBalances(cl, obj);
+    }
+    return result;
+}
+
+/*
+ * Stop tracking a removed Panel and drop the Balance it leaves behind. The
+ * caller still owns (and disposes) the removed child.
+ */
+IPTR PanelGroup__OM_REMMEMBER(struct IClass *cl, Object *obj, struct opMember *msg)
+{
+    struct PanelGroup_DATA *data = INST_DATA(cl, obj);
+    IPTR result;
+
+    if (data->syncing)
+        return DoSuperMethodA(cl, obj, (Msg) msg);
+
+    DoMethod(obj, MUIM_PanelGroup_RemovePanel, (IPTR) msg->opam_Object);
+    result = DoSuperMethodA(cl, obj, (Msg) msg);
+    if (data->resizable)
+        SyncBalances(cl, obj);
     return result;
 }
 
@@ -1058,9 +1246,7 @@ static UWORD CalculateDropPosition(struct IClass *cl, Object *obj, WORD x, WORD 
     Object *child;
     UWORD index = 0;
 
-    // Convert screen coordinates to object-relative coordinates
-    WORD rel_x = x - _left(obj);
-    WORD rel_y = y - _top(obj);
+    BOOL horiz = IsHorizontal(obj);
 
     get(obj, MUIA_Group_ChildList, &children);
     if (!children)
@@ -1068,12 +1254,11 @@ static UWORD CalculateDropPosition(struct IClass *cl, Object *obj, WORD x, WORD 
 
     APTR cstate = children->mlh_Head;
     while ((child = NextObject(&cstate))) {
-        if (Panelgroup__MUIM_Panelgroup_AcceptsPanel(child)) {
-            // Use object-relative coordinates for comparison
-            WORD child_top = _top(child) - _top(obj);
-            WORD child_middle = child_top + _height(child) / 2;
+        if (IsVisiblePanel(child)) {
+            /* Compare along the group's direction */
+            WORD middle = horiz ? _left(child) + _width(child) / 2 : _top(child) + _height(child) / 2;
 
-            if (rel_y < child_middle) {
+            if ((horiz ? x : y) < middle) {
                 return index; /* Drop before this panel */
             }
             index++;
@@ -1137,24 +1322,30 @@ IPTR PanelGroup__MUIM_DragReport(struct IClass *cl, Object *obj, struct MUIP_Dra
         data->drop_position = new_position;
         data->show_drop_mark = (new_position >= 0);
 
-        /* Calculate drop mark Y position */
+        /* Mark goes just before panel #new_position, or after the last one */
         if (data->show_drop_mark) {
             struct MinList *children;
-            Object *child;
-            UWORD panel_index = 0;
+            Object *child, *last = NULL;
+            LONG panel_index = 0;
+            BOOL horiz = IsHorizontal(obj);
 
             get(obj, MUIA_Group_ChildList, &children);
             if (children) {
-                // Default to drop at the end
-                data->drop_mark_y = _bottom(obj);
+                data->drop_mark_pos = horiz ? _mright(obj) : _mbottom(obj);
                 APTR cstate = children->mlh_Head;
                 while ((child = NextObject(&cstate))) {
+                    if (!IsVisiblePanel(child))
+                        continue;
                     if (panel_index == new_position) {
-                        data->drop_mark_y = _bottom(child) + 1;
+                        data->drop_mark_pos = horiz ? _left(child) - 1 : _top(child) - 1;
+                        last = NULL;
                         break;
                     }
+                    last = child;
                     panel_index++;
                 }
+                if (last)
+                    data->drop_mark_pos = horiz ? _right(last) + 1 : _bottom(last) + 1;
             }
         }
         MUI_Redraw(obj, MADF_DRAWUPDATE);
@@ -1184,65 +1375,63 @@ IPTR PanelGroup__MUIM_DragDrop(struct IClass *cl, Object *obj, struct MUIP_DragD
         return TRUE;
     }
 
-    /* Single pass optimization - find current position and build sorted array in one go */
-    Object **sorted_objects;
-    UWORD total_children = 0;
+    Object **all, **panels, **sorted_objects, *child;
+    UWORD total_children = 0, panel_count = 0, i, p;
     LONG current_pos = -1;
-    Object *child;
     APTR cstate;
 
-    /* First, count total children and find current panel position */
     cstate = children->mlh_Head;
     while ((child = NextObject(&cstate))) {
-        if (child == panel) {
-            current_pos = total_children;
+        if (IsVisiblePanel(child)) {
+            if (child == panel)
+                current_pos = panel_count;
+            panel_count++;
         }
         total_children++;
     }
 
-    /* Only proceed if panel was found and position changed */
-    if (current_pos < 0 || drop_pos == current_pos) {
+    /* drop_pos counts panels including the moved one */
+    if (current_pos < 0)
         return TRUE;
-    }
+    if (drop_pos > current_pos)
+        drop_pos--;
+    if (drop_pos == current_pos)
+        return TRUE;
 
-    /* Allocate array for all children (plus method ID and NULL terminator) */
+    all = AllocVec(sizeof(Object *) * total_children, MEMF_ANY);
+    panels = AllocVec(sizeof(Object *) * panel_count, MEMF_ANY);
     sorted_objects = AllocVec(sizeof(Object *) * (total_children + 2), MEMF_CLEAR);
-    if (!sorted_objects) {
-        return TRUE;
-    }
 
-    /* Build reordered array */
-    UWORD i = 1; /* Start at 1, index 0 is for method ID */
-    UWORD src_index = 0;
-
-    cstate = children->mlh_Head;
-    while ((child = NextObject(&cstate))) {
-        if (src_index == drop_pos) {
-            /* Insert moved panel at drop position */
-            sorted_objects[i++] = panel;
+    if (all && panels && sorted_objects) {
+        /* New panel order: others in order, moved one inserted at drop_pos */
+        i = 0;
+        p = 0;
+        cstate = children->mlh_Head;
+        while ((child = NextObject(&cstate))) {
+            all[i++] = child;
+            if (IsVisiblePanel(child) && child != panel) {
+                if (p == drop_pos)
+                    panels[p++] = panel;
+                panels[p++] = child;
+            }
         }
+        if (p < panel_count)
+            panels[p++] = panel;
 
-        if (child != panel) {
-            /* Add all other children in their current order */
-            sorted_objects[i++] = child;
-        }
+        /* Panel slots take the new order; other children keep their slots */
+        p = 0;
+        for (i = 0; i < total_children; i++)
+            sorted_objects[i + 1] = IsVisiblePanel(all[i]) ? panels[p++] : all[i];
 
-        src_index++;
+        sorted_objects[0] = (Object *) MUIM_Group_Sort;
+        DoMethod(obj, MUIM_Group_InitChange);
+        DoMethodA(obj, (Msg) sorted_objects);
+        DoMethod(obj, MUIM_Group_ExitChange);
     }
 
-    /* If drop position is at end, add moved panel last */
-    if (drop_pos >= total_children) {
-        sorted_objects[i++] = panel;
-    }
-
-    /* Apply the new order using MUIM_Group_Sort */
-    sorted_objects[0] = (Object *) MUIM_Group_Sort;
-    DoMethodA(obj, (struct Msg *) sorted_objects);
-
+    FreeVec(all);
+    FreeVec(panels);
     FreeVec(sorted_objects);
-
-    DoMethod(obj, MUIM_Group_InitChange);
-    DoMethod(obj, MUIM_Group_ExitChange);
 
     return TRUE;
 }
@@ -1295,18 +1484,33 @@ IPTR PanelGroup__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg
             SetDrMd(rp, JAM1);
             SetDrPt(rp, 0xAAAA); /* Dashed line pattern */
 
-            /* Draw horizontal drop line */
-            Move(rp, _mleft(obj), data->drop_mark_y);
-            Draw(rp, _mright(obj), data->drop_mark_y);
+            WORD m = data->drop_mark_pos;
 
-            /* Draw small arrows at ends to make drop line more visible */
-            Move(rp, _mleft(obj), data->drop_mark_y - 2);
-            Draw(rp, _mleft(obj) + 4, data->drop_mark_y);
-            Draw(rp, _mleft(obj), data->drop_mark_y + 2);
+            if (IsHorizontal(obj)) {
+                /* Vertical drop line with small arrows at the ends */
+                Move(rp, m, _mtop(obj));
+                Draw(rp, m, _mbottom(obj));
 
-            Move(rp, _mright(obj), data->drop_mark_y - 2);
-            Draw(rp, _mright(obj) - 4, data->drop_mark_y);
-            Draw(rp, _mright(obj), data->drop_mark_y + 2);
+                Move(rp, m - 2, _mtop(obj));
+                Draw(rp, m, _mtop(obj) + 4);
+                Draw(rp, m + 2, _mtop(obj));
+
+                Move(rp, m - 2, _mbottom(obj));
+                Draw(rp, m, _mbottom(obj) - 4);
+                Draw(rp, m + 2, _mbottom(obj));
+            } else {
+                /* Horizontal drop line with small arrows at the ends */
+                Move(rp, _mleft(obj), m);
+                Draw(rp, _mright(obj), m);
+
+                Move(rp, _mleft(obj), m - 2);
+                Draw(rp, _mleft(obj) + 4, m);
+                Draw(rp, _mleft(obj), m + 2);
+
+                Move(rp, _mright(obj), m - 2);
+                Draw(rp, _mright(obj) - 4, m);
+                Draw(rp, _mright(obj), m + 2);
+            }
 
             /* Restore original pen and draw mode */
             SetAPen(rp, old_pen);
@@ -1338,6 +1542,11 @@ BOOPSI_DISPATCHER(IPTR, PanelGroup_Dispatcher, cl, obj, msg)
     case OM_DISPOSE: return PanelGroup__OM_DISPOSE(cl, obj, msg);
     case OM_SET: return PanelGroup__OM_SET(cl, obj, (struct opSet *) msg);
     case OM_GET: return PanelGroup__OM_GET(cl, obj, (struct opGet *) msg);
+    case OM_ADDMEMBER:
+    case MUIM_Group_AddHead:
+    case MUIM_Group_AddTail: return PanelGroup__OM_ADDMEMBER(cl, obj, (struct opMember *) msg);
+    case OM_REMMEMBER:
+    case MUIM_Group_Remove: return PanelGroup__OM_REMMEMBER(cl, obj, (struct opMember *) msg);
     case MUIM_Draw: return PanelGroup__MUIM_Draw(cl, obj, (struct MUIP_Draw *) msg);
     case MUIM_Group_InitChange: return PanelGroup__MUIM_Group_InitChange(cl, obj, msg);
     case MUIM_Group_ExitChange: return PanelGroup__MUIM_Group_ExitChange(cl, obj, msg);

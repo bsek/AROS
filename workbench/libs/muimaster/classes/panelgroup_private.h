@@ -23,8 +23,13 @@ struct PanelGroup_DATA
     BOOL  drag_reordering;     /* Enable drag reordering of panels */
 
     LONG  drop_position;       /* Target drop position (-1 = no drop) */
-    WORD  drop_mark_y;         /* Y coordinate of drop mark */
+    WORD  drop_mark_pos;       /* Y (vertical group) or X (horizontal) of drop mark */
     BOOL  show_drop_mark;      /* Show visual drop indicator */
+
+    /* Balance objects between children */
+    BOOL  resizable;           /* Keep a Balance between each pair of children */
+    BOOL  syncing;             /* Adding/removing our own Balances */
+    BOOL  constructed;         /* OM_NEW finished; Group's construction-time adds are not tracked */
 };
 
 /* Panel tracking node */
