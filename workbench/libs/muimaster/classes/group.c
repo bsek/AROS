@@ -1585,6 +1585,28 @@ IPTR Group__MUIM_InitChange(struct IClass *cl, Object *obj,
 }
 
 
+/* PRIV: if an ancestor group of obj is between InitChange and ExitChange,
+   mark it changed and return TRUE; its ExitChange will relayout. */
+BOOL __group_defer_change(Object *obj)
+{
+    struct IClass *cl = MUI_GetClass(MUIC_Group);
+    Object *win = _win(obj);
+    Object *parent = obj;
+
+    while ((parent = _parent(parent)) && parent != win)
+    {
+        struct MUI_GroupData *pdata = INST_DATA(cl, parent);
+
+        if (pdata->flags & GROUP_CHANGING)
+        {
+            pdata->flags |= GROUP_CHANGED;
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+
 /* Where a window starts recalculating after a change to obj.  A virtual
    group's own minimum and maximum do not follow its contents, so a window
    starting at it would only lay out the group, and the Scrollgroup around
