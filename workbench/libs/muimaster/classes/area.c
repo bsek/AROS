@@ -1638,7 +1638,8 @@ static IPTR Area__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
                 }
 
                 /* If renderinfo is NULL _win(obj) doesn't work (crash) */
-                if (recalc && muiRenderInfo(obj)) {
+                if (recalc && muiRenderInfo(obj)
+                    && !__group_defer_change(obj)) {
                     DoMethod(_win(obj), MUIM_Window_RecalcDisplay, (IPTR)_parent(obj));
                 }
             }
