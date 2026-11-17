@@ -577,6 +577,7 @@
 
 #ifndef MADF_SETUP
 #define MADF_SETUP             (1<< 28) /* PRIV - zune-specific */
+#define MADF_CANDRAW           (1<< 14) /* PRIV - roughly mui equivalent */
 #endif
 
 /******************************************************************
@@ -1451,6 +1452,8 @@ IPTR PanelTitle__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg
             /* Create ZText object for horizontal text drawing */
             ZText *ztext = zune_text_new(NULL, data->text, ZTEXT_ARG_NONE, 0);
             if (ztext) {
+                /* Lays out the chunks; without it every style run starts at the left */
+                zune_text_get_bounds(ztext, obj);
                 zune_text_draw(ztext, obj, text_left, text_right, _top(obj) + (_height(obj) - data->text_height) / 2);
                 zune_text_destroy(ztext);
             }
@@ -1480,7 +1483,10 @@ IPTR PanelTitle__MUIM_HandleEvent(struct IClass *cl, Object *obj, struct MUIP_Ha
 {
     struct PanelTitle_DATA *data = INST_DATA(cl, obj);
 
-    if (msg->imsg && msg->imsg->Class == IDCMP_MOUSEBUTTONS && msg->imsg->Code == SELECTDOWN) {
+    /* Only a shown title with something to do takes the click: a hidden
+       one keeps stale bounds, and objects in the title bar need theirs */
+    if (msg->imsg && msg->imsg->Class == IDCMP_MOUSEBUTTONS && msg->imsg->Code == SELECTDOWN &&
+            (_flags(obj) & MADF_CANDRAW) && (data->collapsible || data->click_hook)) {
         WORD x = msg->imsg->MouseX;
         WORD y = msg->imsg->MouseY;
 
