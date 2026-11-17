@@ -13,6 +13,8 @@
 struct Panel_DATA {
     UWORD padding; /* Internal padding */
     Object *title_obj; /* PanelTitle object */
+    Object *title_bar; /* Child holding the title: title_obj, or a bar with the custom title object */
+    Object *title_sep; /* Separator under the bar (custom title object only) */
 
     /* Runtime state */
     BOOL layout_dirty; /* Layout needs refresh */
