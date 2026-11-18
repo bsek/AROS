@@ -4,6 +4,7 @@
 
 #include <unistd.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 #include <errno.h>
 #include <sys/wait.h>
@@ -30,8 +31,18 @@ static void _docommandv(const char *command, char *argv[], int do_path)
         _exit(EXIT_FAILURE);
     }
 
-    waitpid(pid, &status, 0);
-    if (WEXITSTATUS(status) != 0)
+    while (waitpid(pid, &status, 0) == -1)
+    {
+        if (errno != EINTR)
+            fatal("waitpid()", strerror(errno));
+    }
+    if (WIFSIGNALED(status))
+    {
+        fprintf(stderr, "%s: terminated by signal %d\n", command,
+                WTERMSIG(status));
+        exit(EXIT_FAILURE);
+    }
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
         exit(EXIT_FAILURE);
 }
 

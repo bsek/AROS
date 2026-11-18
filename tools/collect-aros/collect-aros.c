@@ -57,6 +57,7 @@ static void exitfunc(void)
 static int set_os_and_abi(const char *file)
 {
     int f;
+    unsigned char ident[16];
     const unsigned char osabi = ELFOSABI_AROS;
     const unsigned char abiversion = 1;
 
@@ -64,6 +65,15 @@ static int set_os_and_abi(const char *file)
 
     f = open(file, O_RDWR);
     if (f >= 0) {
+        /* Never turn an empty or failed linker output into a nine-byte file. */
+        if (read(f, ident, sizeof(ident)) != sizeof(ident) ||
+            memcmp(ident, "\177ELF", 4) != 0 ||
+            (ident[4] != 1 && ident[4] != 2) ||
+            (ident[5] != 1 && ident[5] != 2) || ident[6] != 1) {
+            fprintf(stderr, "%s: linker output has no valid ELF identification\n", file);
+            close(f);
+            return 0;
+        }
         lseek(f, EI_OSABI, SEEK_SET);
         if (write(f, &osabi, 1) == 1) {
             lseek(f, EI_ABIVERSION, SEEK_SET);
