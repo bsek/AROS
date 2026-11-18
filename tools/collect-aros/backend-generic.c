@@ -40,6 +40,15 @@ static FILE *my_popen(const char *command, const char *file)
     return pipe;
 }
 
+/* Symbol inspection failures must not look like an empty, valid symbol set. */
+static void close_inspection_pipe(FILE *pipe)
+{
+    int read_failed = ferror(pipe);
+    int status = pclose(pipe);
+    if (read_failed || status != 0)
+        fatal("collect-aros", "symbol inspection subprocess failed");
+}
+
 /* The target nm without NM_NAME's options: the symbol scans below need the
    defined symbols too, and the host's plain "nm" may not read target ELF. */
 static FILE *nm_popen(const char *file)
@@ -71,7 +80,7 @@ void collect_sets(const char *file, setnode **setlist_ptr)
         parse_secname(secname, setlist_ptr);
     }
 
-    pclose(pipe);
+    close_inspection_pipe(pipe);
 }
 
 void collect_libs(const char *file, setnode **liblist_ptr)
@@ -124,7 +133,7 @@ void collect_libs(const char *file, setnode **liblist_ptr)
         *liblist_ptr = node;
     }
 
-    pclose(pipe);
+    close_inspection_pipe(pipe);
 }
 
 void collect_extra(const char *file, setnode **liblist_ptr)
@@ -182,7 +191,7 @@ void collect_extra(const char *file, setnode **liblist_ptr)
         free(objname);
     }
 
-    pclose(pipe);
+    close_inspection_pipe(pipe);
 }
 
 /* nm marks an undefined symbol 'U', and one that is only weakly referenced
@@ -256,7 +265,7 @@ int check_and_print_undefined_symbols(const char *file)
             skipping = 0;
     }
 
-    pclose(pipe);
+    close_inspection_pipe(pipe);
 
     return undefined_syms;
 }
@@ -285,10 +294,10 @@ int has_undefined_symbols(const char *file)
     while (fgets(line, sizeof(line), pipe) != NULL)
     {
         result = 1;
-        break;
+        /* Drain the stream so the producer can exit normally, not SIGPIPE. */
     }
 
-    pclose(pipe);
+    close_inspection_pipe(pipe);
 
     return result;
 }
