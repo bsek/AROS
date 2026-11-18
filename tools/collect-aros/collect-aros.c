@@ -555,8 +555,28 @@ int main(int argc, char *argv[])
          * duplicate definitions rather than erroring on them.
          */
         libargv[libargc++] = "--allow-multiple-definition";
+        int whole_archive = 0;
+        int state_depth = 0;
+        int *whole_states = xmalloc(sizeof(*whole_states) * argc);
         for (i = 1; i < argc; i++)
         {
+            if (strcmp(argv[i], "--whole-archive") == 0) {
+                whole_archive = 1;
+                continue;
+            }
+            if (strcmp(argv[i], "--no-whole-archive") == 0) {
+                whole_archive = 0;
+                continue;
+            }
+            if (strcmp(argv[i], "--push-state") == 0) {
+                whole_states[state_depth++] = whole_archive;
+                continue;
+            }
+            if (strcmp(argv[i], "--pop-state") == 0) {
+                if (state_depth > 0)
+                    whole_archive = whole_states[--state_depth];
+                continue;
+            }
             if (argv[i][0] != '-')
             {
                 /* re-supply explicit static archives (e.g. libtool convenience
@@ -564,7 +584,8 @@ int main(int argc, char *argv[])
                    by a later -l library may not have been pulled during the plugin
                    stage */
                 size_t l = strlen(argv[i]);
-                if (l > 2 && strcmp(&argv[i][l - 2], ".a") == 0)
+                /* Whole archives are already fully present in tempoutput. */
+                if (!whole_archive && l > 2 && strcmp(&argv[i][l - 2], ".a") == 0)
                     libargv[libargc++] = argv[i];
                 continue;
             }
@@ -579,6 +600,11 @@ int main(int argc, char *argv[])
             }
             else if (argv[i][1] == 'l')
             {
+                if (whole_archive) {
+                    if (argv[i][2] == '\0' && (i + 1) < argc)
+                        ++i;
+                    continue;
+                }
                 /* keep every library, including the separate "-l" "name"
                    form */
                 libargv[libargc++] = argv[i];
@@ -586,6 +612,7 @@ int main(int argc, char *argv[])
                     libargv[libargc++] = argv[++i];
             }
         }
+        free(whole_states);
     }
 
     /*
