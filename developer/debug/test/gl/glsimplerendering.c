@@ -570,8 +570,10 @@ int main(void)
             reqh = 480;
         }
 
+        /* 32 bit: Mesa renders 16 or 32 bit screens only */
         modeid = BestCModeIDTags(CYBRBIDTG_NominalWidth, reqw,
                                     CYBRBIDTG_NominalHeight, reqh,
+                                    CYBRBIDTG_Depth, 32,
                                     TAG_DONE);
 
         customscreen = OpenScreenTags(NULL,
@@ -579,7 +581,7 @@ int main(void)
                             modeid != INVALID_ID ? SA_DisplayID : TAG_IGNORE, modeid,
                             SA_Width,       reqw,
                             SA_Height,      reqh,
-                            SA_Depth,       24,
+                            SA_Depth,       32,
                             SA_ShowTitle,   FALSE,
                             SA_Quiet,       TRUE,
                             TAG_DONE);
