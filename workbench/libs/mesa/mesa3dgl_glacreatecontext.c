@@ -122,6 +122,9 @@ static inline const void *gallium_core_get_api(void) { return (const void *)0; }
                      bitmap. The contexts may be
                      destroyed in any order.
 
+        GLA_NoScanout - GL_TRUE: never show the context as a display plane;
+                     glASwapBuffers() always blits into the window's bitmap.
+
     RESULT
 
         A valid GL context or NULL of creation was not succesfull.
@@ -279,6 +282,8 @@ static inline const void *gallium_core_get_api(void) { return (const void *)0; }
         bug("%s: ERROR -  failed to create frame buffer\n", __func__);
         goto error_out;
     }
+    if (GetTagData(GLA_NoScanout, GL_FALSE, tagList))
+        ctx->framebuffer->noscanout = TRUE;
 
     return (GLAContext)ctx;
 
