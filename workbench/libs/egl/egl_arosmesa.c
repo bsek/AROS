@@ -21,6 +21,8 @@
 #include <string.h>
 
 #include <proto/exec.h>
+#include <proto/graphics.h>
+#include <proto/intuition.h>
 #include <GL/gla.h>
 
 #include <aros/debug.h>
@@ -40,6 +42,11 @@ struct egl_arosmesa_context
 {
     _EGLContext base;
     GLAContext amesactx;
+    /* Surfaceless: GLA needs a screen (pixel format) and a RastPort,
+       whose bitmap picks the driver; the screen stays locked */
+    struct Screen * screen;
+    struct BitMap * bitmap;
+    struct RastPort rp;
 };
 
 static inline struct egl_arosmesa_context * egl_arosmesa_context(_EGLContext * ctx)
@@ -83,6 +90,10 @@ egl_arosmesa_destroycontext(_EGLDisplay *dpy, _EGLContext *ctx)
             glAMakeCurrent(NULL);
             glADestroyContext(eglctx->amesactx);
         }
+        if (eglctx->bitmap)
+            FreeBitMap(eglctx->bitmap);
+        if (eglctx->screen)
+            UnlockPubScreen(NULL, eglctx->screen);
         free(eglctx);
     }
 
@@ -157,10 +168,19 @@ egl_arosmesa_makecurrent(_EGLDisplay *disp, _EGLSurface *dsurf,
 
             if (is_surfaceless(disp))
             {
-                /* Surfaceless/pbuffer: use GLA_Width/GLA_Height, no Window */
+                /* Surfaceless/pbuffer: an offscreen RastPort, no Window */
                 EGLint w = dsurf ? dsurf->Width  : 1;
                 EGLint h = dsurf ? dsurf->Height : 1;
+                if (!eglctx->screen && (eglctx->screen = LockPubScreen(NULL)))
+                    eglctx->bitmap = AllocBitMap(w, h, GetBitMapAttr(eglctx->screen->RastPort.BitMap, BMA_DEPTH),
+                        BMF_MINPLANES, eglctx->screen->RastPort.BitMap);
+                if (!eglctx->bitmap)
+                    return EGL_FALSE;
+                InitRastPort(&eglctx->rp);
+                eglctx->rp.BitMap = eglctx->bitmap;
 
+                attributes[i].ti_Tag = GLA_Screen;      attributes[i++].ti_Data = (IPTR)eglctx->screen;
+                attributes[i].ti_Tag = GLA_RastPort;    attributes[i++].ti_Data = (IPTR)&eglctx->rp;
                 attributes[i].ti_Tag = GLA_Width;       attributes[i++].ti_Data = (IPTR)w;
                 attributes[i].ti_Tag = GLA_Height;      attributes[i++].ti_Data = (IPTR)h;
                 attributes[i].ti_Tag = GLA_DoubleBuf;   attributes[i++].ti_Data = GL_FALSE;
