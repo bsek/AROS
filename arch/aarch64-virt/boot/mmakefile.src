@@ -1,0 +1,127 @@
+
+include $(SRCDIR)/config/aros.cfg
+
+TARGETDIR       := $(GENDIR)/$(CURDIR)
+# The platform-independent part comes from aarch64-native/boot
+NATIVE_BOOTDIR  := $(SRCDIR)/arch/aarch64-native/boot
+FILES           := startup64 boot mmu kprintf support elf devicetree efi_stub \
+                   boot_virt serialdebug
+vpath %.c $(NATIVE_BOOTDIR)
+vpath %.S $(NATIVE_BOOTDIR)
+# With the MMU off every access is Device memory, where unaligned ones fault
+USER_CFLAGS     := -Wall $(CFLAGS_NO_BUILTIN) $(CFLAGS_NO_VECTORIZE) $(CFLAGS_STRICT_ALIGN)
+# Position independent, see startup64.S
+USER_CFLAGS     += -fpie -mcmodel=small -fvisibility=hidden
+KERNEL_LDFLAGS  =
+USER_INCLUDES   := -isystem $(NATIVE_BOOTDIR)/include -I$(SRCDIR)/rom/openfirmware
+USER_CPPFLAGS   := -DTARGET_SECTION_COMMENT=\"$(AROS_SECTION_COMMENT)\"
+OPTIMIZATION_CFLAGS := -O2
+
+BOOTIMG := $(AROSDIR)/aros-$(AROS_TARGET_CPU)-virt.img
+# The same image, where UEFI looks by default; the package goes beside EFI/
+BOOTEFI := $(AROSDIR)/EFI/BOOT/BOOTAA64.EFI
+ARM_BSP := aros-$(AROS_TARGET_CPU)-bsp.rom
+
+#MM- distfiles-virt-aarch64 : kernel-virt-aarch64 kernel-package-virt-aarch64 distfiles-virt-aarch64-bootimg
+#MM- distfiles-virt-aarch64-quick : kernel-virt-aarch64-quick kernel-package-virt-aarch64 distfiles-virt-aarch64-bootimg
+
+#MM kernel-package-virt-aarch64: \
+#MM linklibs-stdc-static \
+#MM kernel-dos \
+#MM kernel-dos64 \
+#MM kernel-entropy \
+#MM kernel-bootloader \
+#MM kernel-dosboot \
+#MM kernel-oop \
+#MM kernel-utility \
+#MM kernel-debug \
+#MM kernel-expansion \
+#MM kernel-openfirmware \
+#MM kernel-graphics \
+#MM kernel-cgxbootpic \
+#MM workbench-libs-gadtools \
+#MM kernel-intuition \
+#MM kernel-partition \
+#MM kernel-layers \
+#MM kernel-timer \
+#MM kernel-lddemon \
+#MM kernel-hidd \
+#MM kernel-aros \
+#MM kernel-misc \
+#MM kernel-keymap \
+#MM kernel-input \
+#MM kernel-gameport \
+#MM kernel-keyboard \
+#MM kernel-console \
+#MM kernel-shell \
+#MM kernel-shellcommands \
+#MM kernel-filesystem \
+#MM kernel-fs-con \
+#MM kernel-fs-ram \
+#MM kernel-fs-afs \
+#MM kernel-fs-cdvdfs \
+#MM kernel-fs-sfs \
+#MM kernel-fs-pfs3 \
+#MM kernel-fs-fat \
+#MM kernel-hidd-bus \
+#MM kernel-hidd-storage \
+#MM kernel-hidd-pci \
+#MM kernel-hidd-pci-pcidt \
+#MM kernel-virtio \
+#MM kernel-processor \
+#MM kernel-battclock \
+#MM kernel-hidd-gfx \
+#MM kernel-hidd-gfx-headlessgfx \
+#MM kernel-hidd-input \
+#MM kernel-hidd-kbd \
+#MM kernel-hidd-mouse
+
+PKG_LIBS      := aros partition utility oop graphics layers intuition keymap dos dos64 cgxbootpic gadtools
+PKG_LIBS_ARCH := expansion
+PKG_RSRC      := openfirmware misc bootloader dosboot lddemon FileSystem shell shellcommands entropy
+PKG_RSRC_ARCH := processor battclock
+PKG_DEVS      := input gameport keyboard console virtio
+PKG_DEVS_ARCH := timer
+PKG_HANDLERS  := con ram afs cdrom sfs pfs3 fat
+PKG_HIDDS     := hiddclass inputclass gfx keyboard mouse bus storage pci pcidt
+# No display yet: a gfx driver that draws nowhere lets the boot go on
+PKG_MISC      := $(AROSDIR)/Storage/Drivers/headlessgfx.hidd
+
+%make_package mmake=kernel-package-virt-aarch64 file=$(AROSDIR)/$(ARM_BSP) \
+    libs=$(PKG_LIBS) arch_libs=$(PKG_LIBS_ARCH) \
+    res=$(PKG_RSRC) arch_res=$(PKG_RSRC_ARCH) \
+    devs=$(PKG_DEVS) arch_devs=$(PKG_DEVS_ARCH) \
+    handlers=$(PKG_HANDLERS) hidds=$(PKG_HIDDS) misc=$(PKG_MISC)
+
+#MM
+distfiles-virt-aarch64-bootimg : $(BOOTIMG) $(BOOTEFI)
+
+$(BOOTEFI): $(BOOTIMG)
+	%mkdirs_q $(dir $@)
+	@$(CP) $< $@
+
+# .d depfiles are only generated for C sources, not startup64.S
+$(BOOTIMG): $(TARGETDIR)/core.bin.o $(foreach f, $(FILES), $(TARGETDIR)/$(f).o) $(foreach f, $(filter-out startup64,$(FILES)), $(TARGETDIR)/$(f).d)
+	@$(ECHO) "Creating   $@"
+	@$(KERNEL_LD) -Map $(OSGENDIR)/boot/aros-aarch64-virt.img.map -pie --no-dynamic-linker -z norelro --entry=bootstrap --script=$(SRCDIR)/$(CURDIR)/ldscript.lds $(foreach f, $(FILES), $(TARGETDIR)/$(f).o) $(TARGETDIR)/core.bin.o $(TARGET_C_LIBS) -o $(OSGENDIR)/boot/aros-aarch64-virt.img.elf
+	@$(TARGET_STRIP) --strip-unneeded -R .note -R .comment $(OSGENDIR)/boot/aros-aarch64-virt.img.elf
+	@$(TARGET_OBJCOPY) -O binary $(OSGENDIR)/boot/aros-aarch64-virt.img.elf $@
+
+$(TARGETDIR)/core.bin.o: $(OSGENDIR)/boot/core.elf
+	@$(CP) $(OSGENDIR)/boot/core.elf $(TARGETDIR)/core.bin
+	@cd $(TARGETDIR) && $(TARGET_OBJCOPY) -I binary -O elf64-littleaarch64 -B aarch64 core.bin $@
+
+$(TARGETDIR)/%.o : %.c
+	%compile_q
+
+$(TARGETDIR)/%.o : %.S
+	%compile_q
+
+$(TARGETDIR)/%.d : %.c
+	%mkdepend_q
+
+DEPS	:= $(foreach f, $(FILES), $(TARGETDIR)/$(f).d)
+
+-include $(DEPS)
+
+%common

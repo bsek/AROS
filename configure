@@ -11560,24 +11560,40 @@ printf "%s\n" "$darwin_sdk_path" >&6; }
     virt)
         aros_flavour="standalone"
         aros_target_arch="virt"
-        aros_isa_flags="$""(ISA_RISCV_FLAGS)"
         aros_shared_default="no"
-        llvm_target_cpu="RISCV"
         aros_kernel_toolchain=$aros_toolchain
         kernel_toolchain_c_compiler=$toolchain_c_compiler
         kernel_toolchain_cxx_compiler=$toolchain_cxx_compiler
         if test "$aros_kernel_toolchain" = "llvm"; then
             aros_kernel_llvmwrapper=yes
         fi
-                        aros_enable_mmu=no
-                        PLATFORM_RISCVMMODE="#define __AROSPLATFORM_RISCV_MMODE__"
         case "$target_cpu" in
+            *aarch64*)
+                                PLATFORM_EXECSMP="#define __AROSPLATFORM_SMP__"
+                aros_target_mkdep="$aros_target_mkdep -D__GNUC__"
+                aros_target_cpu="aarch64"
+                gcc_default_cpu="armv8-a+crc+simd"
+                gcc_default_cpu_tune="cortex-a72"
+                gcc_default_fpu="neon-fp-armv8"
+                aros_object_format="aarch64elf_aros"
+                llvm_target_cpu="AArch64"
+                aros_isa_flags="$""(ISA_AARCH64_FLAGS)"
+                case "$aros_target_variant" in
+                    smp)
+                        ENABLE_EXECSMP="#define __AROSEXEC_SMP__"
+                    ;;
+                esac
+                ;;
             *riscv64*)
                 as_fn_error $? "\"Unsupported CPU '$target_cpu' for virt (RV32 only)\"" "$LINENO" 5
                 ;;
             *riscv*)
                 aros_target_cpu="riscv"
                 aros_object_format="riscvelf_aros"
+                aros_isa_flags="$""(ISA_RISCV_FLAGS)"
+                llvm_target_cpu="RISCV"
+                                                aros_enable_mmu=no
+                                                PLATFORM_RISCVMMODE="#define __AROSPLATFORM_RISCV_MMODE__"
                 ;;
             *)
                 as_fn_error $? "\"Unsupported CPU '$target_cpu' for virt\"" "$LINENO" 5
