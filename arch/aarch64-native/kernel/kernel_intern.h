@@ -40,6 +40,7 @@ void cpu_Probe(struct ARM_Implementation *);
 void cpu_Init(struct ARM_Implementation *, struct TagItem *);
 
 void platform_Init(struct ARM_Implementation *, struct TagItem *);
+void krnStartCPUs(APTR, APTR);
 
 void core_SetupMMU(struct TagItem *msg);
 void core_SetupIntr(void);

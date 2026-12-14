@@ -164,7 +164,7 @@ void cpu_Register()
     bug("[Kernel:%02d] KernelBase @ 0x%p\n", cpunum, KernelBase);
     bug("[Kernel:%02d] SysBase @ 0x%p\n", cpunum, SysBase);
 
-    /* Built for this core by the boot CPU (bcm27xx_init) */
+    /* Built for this core by the boot CPU (krnStartCPUs) */
     if (__tls->ThisTask == NULL)
     {
         /* cpu_Init counted it as running, but it will never schedule */
