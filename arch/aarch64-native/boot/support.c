@@ -159,6 +159,26 @@ int32_t strlen(const char *c)
         return result;
 }
 
+int strcmp(const char *a, const char *b)
+{
+    while (*a && *a == *b)
+    {
+        a++;
+        b++;
+    }
+    return (unsigned char)*a - (unsigned char)*b;
+}
+
+int strncmp(const char *a, const char *b, size_t n)
+{
+    for (; n; n--, a++, b++)
+    {
+        if (*a != *b || !*a)
+            return (unsigned char)*a - (unsigned char)*b;
+    }
+    return 0;
+}
+
 const char *remove_path(const char *in)
 {
     const char *p = &in[strlen(in)-1];

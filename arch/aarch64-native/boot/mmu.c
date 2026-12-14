@@ -1,11 +1,11 @@
 /*
     Copyright (C) 2024-2026, The AROS Development Team. All rights reserved.
 
-    Desc: mmu.c - AArch64 MMU setup for Raspberry Pi 3 boot
+    Desc: mmu.c - AArch64 MMU setup for the bootstrap
 */
 
 #include <stdint.h>
-#include "bcm2708_boot.h"
+#include "bootmem.h"
 #include "mmu.h"
 #include "boot.h"
 
@@ -107,18 +107,6 @@ void mmu_init(void)
     pud[1] = (uint64_t)(uintptr_t)&pmd[1 * 512] | DESC_TABLE;
     pud[2] = (uint64_t)(uintptr_t)&pmd[2 * 512] | DESC_TABLE;
     pud[3] = (uint64_t)(uintptr_t)&pmd[3 * 512] | DESC_TABLE;
-
-    /*
-     * The RP1 windows sit under /axi/pcie, which no DT walk touches, so
-     * they stay hardcoded. The boot UART lives behind them - without
-     * these, serial dies the moment the MMU loads.
-     */
-    pud[0x1C00000000UL >> 30] = DESC_BLOCK | 0x1C00000000UL | ATTR_DEVICE |
-                                ATTR_AF | ATTR_AP_RW_EL1 | ATTR_SH_NON |
-                                ATTR_PXN | ATTR_UXN;   /* BCM2712 D0 */
-    pud[0x1F00000000UL >> 30] = DESC_BLOCK | 0x1F00000000UL | ATTR_DEVICE |
-                                ATTR_AF | ATTR_AP_RW_EL1 | ATTR_SH_NON |
-                                ATTR_PXN | ATTR_UXN;   /* BCM2712 C1 */
 }
 
 /*
@@ -132,69 +120,101 @@ static uint64_t *mmu_slot(uintptr_t virt)
     return (uint64_t *)0;
 }
 
+/*
+ *   T0SZ = 25  (39-bit VA space = 512GB, bits [5:0]; reaches the BCM2711
+ *               PCIe outbound window at 0x6_0000_0000 and the BCM2712
+ *               peripheral and RP1 windows at 0x10_7C00_0000 and
+ *               0x1F_0000_0000. Lookup still starts at level 1 for
+ *               T0SZ 25-33 with a 4KB granule, so TTBR0 holds the
+ *               level-1 table.)
+ *   IRGN0 = 01 (Inner Write-Back Write-Allocate Cacheable, bits [9:8])
+ *   ORGN0 = 01 (Outer Write-Back Write-Allocate Cacheable, bits [11:10])
+ *   SH0 = 11   (Inner Shareable, bits [13:12])
+ *   TG0 = 00   (4KB granule, bits [15:14])
+ *   EPD1 = 1   (TTBR1 walks disabled: TTBR1 is never programmed, and
+ *               leaving it enabled with T1SZ=0 is CONSTRAINED UNPREDICTABLE)
+ *   IPS = 010  (40-bit physical address space, bits [34:32]; the BCM2712
+ *               windows need 37 PA bits, and 40 is Cortex-A76's PARange)
+ */
+#define TCR_VALUE   ((25UL << 0) | (0x1UL << 8) | (0x1UL << 10) | (0x3UL << 12) \
+                     | (0x0UL << 14) | (0x1UL << 23) | (0x2UL << 32))
+
+/*
+ * Load the translation registers and turn the MMU on. If it is on already
+ * (UEFI), it goes off for the switch; nothing touches memory meanwhile,
+ * so the stack's cache lines cannot go stale. With a 4KB granule and
+ * T0SZ=25 the lookup starts at level 1, so TTBR0 holds the level-1 table.
+ */
+static void mmu_switch(uintptr_t ttbr)
+{
+    asm volatile (
+        "dsb    sy\n"
+        "mrs    x9, SCTLR_EL1\n"
+        "bic    x9, x9, #1\n"              /* M off */
+        "msr    SCTLR_EL1, x9\n"
+        "isb\n"
+        "msr    MAIR_EL1, %0\n"
+        "msr    TCR_EL1, %1\n"
+        "msr    TTBR0_EL1, %2\n"
+        "isb\n"
+        "tlbi   vmalle1\n"
+        "dsb    sy\n"
+        "isb\n"
+        "orr    x9, x9, #(1 << 0)\n"       /* M */
+        "orr    x9, x9, #(1 << 2)\n"       /* C */
+        "orr    x9, x9, #(1 << 12)\n"      /* I */
+        "bic    x9, x9, #(1 << 1)\n"       /* A: no alignment checks */
+        "bic    x9, x9, #(1 << 19)\n"      /* WXN: RAM is RW and executable */
+        "msr    SCTLR_EL1, x9\n"
+        "isb\n"
+        :: "r"(MAIR_VALUE), "r"(TCR_VALUE), "r"(ttbr) : "x9", "memory");
+}
+
 void mmu_load(void)
 {
-    uint64_t tmp;
-
     aarch64_flush_cache((uintptr_t)pud, PUD_SIZE);
     aarch64_flush_cache((uintptr_t)pmd, PMD_SIZE);
 
-    /* Set MAIR_EL1 */
-    tmp = MAIR_VALUE;
-    asm volatile ("msr MAIR_EL1, %0" :: "r"(tmp));
-
-    /*
-     * Set TCR_EL1:
-     *   T0SZ = 25  (39-bit VA space = 512GB, bits [5:0]; reaches the BCM2711
-     *               PCIe outbound window at 0x6_0000_0000 and the BCM2712
-     *               peripheral and RP1 windows at 0x10_7C00_0000 and
-     *               0x1F_0000_0000. Lookup still starts at level 1 for
-     *               T0SZ 25-33 with a 4KB granule, so TTBR0 holds the
-     *               level-1 table.)
-     *   IRGN0 = 01 (Inner Write-Back Write-Allocate Cacheable, bits [9:8])
-     *   ORGN0 = 01 (Outer Write-Back Write-Allocate Cacheable, bits [11:10])
-     *   SH0 = 11   (Inner Shareable, bits [13:12])
-     *   TG0 = 00   (4KB granule, bits [15:14])
-     *   IPS = 010  (40-bit physical address space, bits [34:32]; the BCM2712
-     *               windows need 37 PA bits, and 40 is Cortex-A76's PARange)
-     */
-    tmp = (25UL << 0)       /* T0SZ = 25 -> 512GB VA space */
-        | (0x1UL << 8)      /* IRGN0 = 01 */
-        | (0x1UL << 10)     /* ORGN0 = 01 */
-        | (0x3UL << 12)     /* SH0 = 11 (inner shareable) */
-        | (0x0UL << 14)     /* TG0 = 00 (4KB granule) */
-        | (0x1UL << 23)     /* EPD1 = 1: TTBR1 walks disabled (TTBR1 is
-                             * never programmed; leaving it enabled with
-                             * T1SZ=0 is CONSTRAINED UNPREDICTABLE) */
-        | (0x2UL << 32);    /* IPS = 010 (40-bit PA) */
-    asm volatile ("msr TCR_EL1, %0" :: "r"(tmp));
-    asm volatile ("isb");
-
-    /*
-     * Set TTBR0_EL1 to the Level 1 (PUD) table.
-     * With T0SZ=25 (39-bit VA) and 4KB granule, the initial lookup
-     * level is 1, so TTBR0 must point to the Level 1 table directly.
-     * Level 0 (PGD) is not used.
-     */
-    asm volatile ("msr TTBR0_EL1, %0" :: "r"((uint64_t)(uintptr_t)pud));
-    asm volatile ("isb");
-
-    /* Invalidate TLB */
-    asm volatile ("tlbi vmalle1");
-    asm volatile ("dsb sy");
-    asm volatile ("isb");
-
-    /* Enable MMU via SCTLR_EL1 */
-    asm volatile ("mrs %0, SCTLR_EL1" : "=r"(tmp));
-    tmp |= (1UL << 0);     /* M - MMU enable */
-    tmp |= (1UL << 2);     /* C - Data cache enable */
-    tmp |= (1UL << 12);    /* I - Instruction cache enable */
-    tmp &= ~(1UL << 1);    /* A - Alignment check disable */
-    asm volatile ("dsb sy");
-    asm volatile ("msr SCTLR_EL1, %0" :: "r"(tmp));
-    asm volatile ("isb");
+    mmu_switch((uintptr_t)pud);
 
     DMMU(kprintf("[BOOT] MMU enabled\n"));
+}
+
+/* Under UEFI the bootstrap runs on these until mmu_load() */
+static uint64_t efi_pud[512] __attribute__((aligned(4096)));
+static uint64_t efi_pmd[4 * 512] __attribute__((aligned(4096)));
+
+/* Identity map, all Device until mmu_map_section() marks the RAM */
+void mmu_init_efi(void)
+{
+    int i;
+
+    pud = efi_pud;
+    pmd = efi_pmd;
+    for (i = 0; i < 512; i++)
+        pud[i] = 0;
+    for (i = 0; i < 4; i++)
+        pud[i] = (uint64_t)(uintptr_t)&pmd[i * 512] | DESC_TABLE;
+
+    mmu_map_section(0, 0, 0x100000000UL, 0, 0, 3, 0);
+    mmu_map_section(0x100000000UL, 0x100000000UL, 508UL << 30, 0, 0, 3, 0);
+}
+
+/* At EL1 switch now. At EL2 only load the EL1 registers: the eret to EL1
+ * with SCTLR_EL1.M set does the switch. */
+void mmu_enter_efi(int el)
+{
+    if (el == 1)
+    {
+        mmu_switch((uintptr_t)efi_pud);
+        return;
+    }
+    asm volatile (
+        "msr    MAIR_EL1, %0\n"
+        "msr    TCR_EL1, %1\n"
+        "msr    TTBR0_EL1, %2\n"
+        "isb\n"
+        :: "r"(MAIR_VALUE), "r"(TCR_VALUE), "r"((uintptr_t)efi_pud) : "memory");
 }
 
 void mmu_unmap_section(uintptr_t virt, uintptr_t length)

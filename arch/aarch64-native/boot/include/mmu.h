@@ -13,5 +13,7 @@ void mmu_init(void);
 void mmu_load(void);
 void mmu_unmap_section(uintptr_t virt, uintptr_t length);
 void mmu_map_section(uintptr_t phys, uintptr_t virt, uintptr_t length, int normal, int cacheable, int ap, int tex);
+void mmu_init_efi(void);
+void mmu_enter_efi(int el);
 
 #endif /* _MMU_H_ */
