@@ -92,6 +92,9 @@ ARM_BSP := aros-$(AROS_TARGET_CPU)-bsp.rom
 #MM     kernel-usb-classes-common \
 #MM     poseidon-usb-shellcommands
 
+# QEMU's network cards are PCI; e1000 is the one we have a driver for
+#MM- workbench-devs-networks-soc-virt : workbench-devs-networks-e1000
+
 PKG_LIBS      := aros partition utility oop graphics layers intuition keymap dos dos64 cgxbootpic gadtools poseidon
 PKG_LIBS_ARCH := expansion
 PKG_RSRC      := openfirmware misc bootloader dosboot lddemon FileSystem shell shellcommands entropy usbromstartup

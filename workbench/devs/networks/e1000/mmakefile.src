@@ -25,6 +25,7 @@ USER_CFLAGS := $(CFLAGS_GNU99)
 #MM- workbench-devs-networks-e1000-x86_64 : workbench-devs-networks-e1000-normal
 #MM- workbench-devs-networks-e1000-riscv : workbench-devs-networks-e1000-normal
 #MM- workbench-devs-networks-e1000-riscv64 : workbench-devs-networks-e1000-normal
+#MM- workbench-devs-networks-e1000-aarch64 : workbench-devs-networks-e1000-normal
 
 #MM- workbench-devs-networks-e1000-quick : workbench-devs-networks-e1000-normal-quick
 
