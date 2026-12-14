@@ -21,7 +21,7 @@ extern void Exec_CleanupETask(struct Task *, struct ExecBase *);
 
 /*
  * Build the bootstrap task for core cpunum. Runs on the boot CPU before the
- * core is started (bcm27xx_init), so the core never allocates before it has
+ * core is started (krnStartCPUs), so the core never allocates before it has
  * a task: if the allocator's semaphore were contended then, it would wait
  * on behalf of no task at all.
  */

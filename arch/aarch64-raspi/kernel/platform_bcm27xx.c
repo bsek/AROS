@@ -4,9 +4,9 @@
     BCM27xx SoC-common platform support for AArch64.
 
     Code shared between the legacy interrupt controller Pis
-    (bcm2708/2836/2837) and the GIC based Pi 4 (bcm2711): SMP bring-up via
-    the BCM2836 mailboxes, mailbox FIQ/IPI handling, the system timer
-    counter, the activity LED and the PL011 debug serial port.
+    (bcm2708/2836/2837) and the GIC based Pi 4 and 5: mailbox FIQ/IPI
+    handling, the system timer counter, the activity LED, the PL011 debug
+    serial port and the PM watchdog reset.
 */
 
 #include <aros/types/spinlock_s.h>
@@ -19,8 +19,6 @@
 
 #include <inttypes.h>
 
-#include <strings.h>
-
 #include "kernel_intern.h"
 #include "kernel_debug.h"
 #include "of_intern.h"
@@ -31,6 +29,7 @@
 #include "exec_platform.h"
 
 #include "bcm27xx.h"
+#include "gentimer.h"
 
 #define ARM_PERIIOBASE ((IPTR)__arm_arosintern.ARMI_PeripheralBase)
 #include <hardware/bcm2708.h>
@@ -40,20 +39,8 @@
 #define D(x) x
 #define DFIQ(x)
 
-extern void mpcore_trampoline();
-extern uint64_t mpcore_end;
-extern uint64_t mpcore_pde;
-extern uint64_t mpcore_tcr;
-extern uint64_t mpcore_mair;
-extern spinlock_t startup_lock;
-
-extern void cpu_Register(void);
-extern struct Task *cpu_InitBootStrap(struct ExecBase *, cpuid_t);
-extern void cpu_DisposeBootStrap(struct Task *, struct ExecBase *);
-extern void aarch64_flush_cache(uintptr_t, uint32_t);
 #if defined(__AROSEXEC_SMP__)
 extern void handle_ipi(uint32_t, uint32_t);
-extern void core_IPIInit(void);
 
 struct cpu_ipidata
 {
@@ -113,33 +100,12 @@ static inline void bcm27xx_cntp_ctl_set(uint32_t v)
     asm volatile ("msr cntp_ctl_el0, %0" :: "r"((uint64_t)v));
 }
 
-/* Tick without the CNTP rearm - the Pi 4/5 GIC handlers rearm themselves */
-void bcm27xx_sched_tick(void)
-{
-    tls_t *__tls;
-
-    /* Not gated on IDNESTCOUNT: a task busy-looping in short Disable
-     * windows must still expire its quantum. */
-    if (!SysBase || !KernelBase)
-        return;
-
-    /* Per-CPU TLS, owning core only, so no atomics. */
-    __tls = TLS_PTR_GET();
-    if (__tls->Elapsed)
-        __tls->Elapsed--;
-    if (__tls->Elapsed == 0)
-        __tls->ScheduleFlags |= (TLSSF_Quantum | TLSSF_Switch);
-
-    /* Every core ticks here, so every core has a load (KATTR_CPULoad) */
-    core_CPULoadTick();
-}
-
 static void bcm27xx_cntp_tick(void)
 {
     /* Rearm for the next tick - writing TVAL clears the pending condition */
     bcm27xx_cntp_tval_set(bcm27xx_cntp_interval);
 
-    bcm27xx_sched_tick();
+    gentimer_sched_tick();
 }
 
 void bcm27xx_init_cntp_timer(void)
@@ -166,173 +132,9 @@ void bcm27xx_init_cntp_timer(void)
 }
 #endif
 
-#if defined(__AROSEXEC_SMP__)
-/* AArch64 firmware parks secondaries on the spin-table, not the BCM2836
- * mailbox the 32-bit stub answers to. Address is board data:
- * /cpus/cpu@N/cpu-release-addr; 0xd8 + 8*cpu is the fallback. */
-static volatile uint64_t *bcm27xx_cpu_release_addr(int cpu)
-{
-    char nodename[16] = "/cpus/cpu@0";
-    void *node, *prop;
-    uint32_t *cells;
-
-    nodename[10] = '0' + cpu;
-    node = dt_find_node(nodename);
-    prop = node ? dt_find_property(node, "cpu-release-addr") : NULL;
-
-    if (prop && dt_get_prop_len(prop) >= 8)
-    {
-        cells = dt_get_prop_value(prop);
-        return (volatile uint64_t *)(uintptr_t)
-            (((uint64_t)AROS_BE2LONG(cells[0]) << 32) | AROS_BE2LONG(cells[1]));
-    }
-
-    return (volatile uint64_t *)(uintptr_t)(0xd8 + 8 * cpu);
-}
-
-/* "spin-table" on the Pi 2/3/4, "psci" on the Pi 5 */
-static const char *bcm27xx_cpu_enable_method(int cpu)
-{
-    char nodename[16] = "/cpus/cpu@0";
-    void *node, *prop;
-
-    nodename[10] = '0' + cpu;
-    node = dt_find_node(nodename);
-    prop = node ? dt_find_property(node, "enable-method") : NULL;
-
-    return prop ? (const char *)dt_get_prop_value(prop) : NULL;
-}
-
-static uint64_t bcm27xx_cpu_mpidr(int cpu)
-{
-    char nodename[16] = "/cpus/cpu@0";
-    void *node, *prop;
-    uint32_t *cells;
-
-    nodename[10] = '0' + cpu;
-    node = dt_find_node(nodename);
-    prop = node ? dt_find_property(node, "reg") : NULL;
-
-    if (!prop || (dt_get_prop_len(prop) < 4))
-        return (uint64_t)cpu;
-
-    cells = dt_get_prop_value(prop);
-
-    if (dt_get_prop_len(prop) >= 8)
-        return ((uint64_t)AROS_BE2LONG(cells[0]) << 32) | AROS_BE2LONG(cells[1]);
-
-    return AROS_BE2LONG(cells[0]);
-}
-
-#define PSCI_VERSION            0x84000000
-#define PSCI_CPU_ON_AARCH64     0xC4000003
-
-static int bcm27xx_psci_smc = -1;       /* -1 not looked up, 0 hvc, 1 smc */
-
-static int64_t bcm27xx_psci_call(uint64_t fn, uint64_t a1, uint64_t a2, uint64_t a3)
-{
-    register uint64_t x0 asm("x0") = fn;
-    register uint64_t x1 asm("x1") = a1;
-    register uint64_t x2 asm("x2") = a2;
-    register uint64_t x3 asm("x3") = a3;
-
-    if (bcm27xx_psci_smc)
-        asm volatile("smc #0"
-            : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x3)
-            :: "x4", "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12",
-               "x13", "x14", "x15", "x16", "x17", "memory");
-    else
-        asm volatile("hvc #0"
-            : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x3)
-            :: "x4", "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12",
-               "x13", "x14", "x15", "x16", "x17", "memory");
-
-    return (int64_t)x0;
-}
-
-/* VERSION first, so a missing EL3 monitor shows up as a log line */
-static int bcm27xx_psci_conduit(void)
-{
-    void *node, *prop;
-    const char *method;
-    int64_t version;
-
-    if (bcm27xx_psci_smc >= 0)
-        return 1;
-
-    node = dt_find_node("/psci");
-    prop = node ? dt_find_property(node, "method") : NULL;
-    method = prop ? (const char *)dt_get_prop_value(prop) : NULL;
-
-    if (!method)
-        return 0;
-
-    bcm27xx_psci_smc = (method[0] == 's');
-
-    version = bcm27xx_psci_call(PSCI_VERSION, 0, 0, 0);
-    bug("[Kernel:BCM27xx] PSCI over %s, version %d.%d\n", method,
-        (int)((version >> 16) & 0x7fff), (int)(version & 0xffff));
-
-    if (version < 0)
-    {
-        bcm27xx_psci_smc = -1;
-        return 0;
-    }
-
-    return 1;
-}
-
-/* KernelBase is a parameter: the global is still NULL here and
- * KrnSpinIsLocked uses whichever one is in scope. */
-static int bcm27xx_wait_core(struct KernelBase *KernelBase)
-{
-    uint64_t now, deadline;
-
-    /* CNTPCT, not ARMI_GetTime: needs no SoC peripheral mapped */
-    asm volatile("mrs %0, cntpct_el0" : "=r"(now));
-    asm volatile("mrs %0, cntfrq_el0" : "=r"(deadline));
-    deadline += now;
-
-    while (KrnSpinIsLocked(&startup_lock))
-    {
-        asm volatile("mrs %0, cntpct_el0" : "=r"(now));
-        if (now > deadline)
-            return 0;
-    }
-
-    return 1;
-}
-#endif
-
 void bcm27xx_init(APTR _kernelBase, APTR _sysBase)
 {
-    struct ExecBase *SysBase = (struct ExecBase *)_sysBase;
-    struct KernelBase *KernelBase = (struct KernelBase *)_kernelBase;
-
-    KrnSpinInit(&startup_lock);
-
 #if defined(__AROSEXEC_SMP__)
-    core_IPIInit();
-#endif
-
-    D(bug("[Kernel:BCM27xx] %s()\n", __PRETTY_FUNCTION__));
-
-#if !defined(__AROSEXEC_SMP__)
-    /* Uniprocessor: leave the secondaries parked. Releasing them would
-     * run a core into cpu_Register with no VBAR, no scheduler and
-     * no-op spinlocks. */
-    bug("[Kernel:BCM27xx] Uniprocessor build - secondary cores left parked\n");
-#else
-    void *trampoline_src = mpcore_trampoline;
-    uint32_t trampoline_length = (uintptr_t)&mpcore_end - (uintptr_t)mpcore_trampoline;
-    /* Not bootmem: on the Pi 5 low memory belongs to BL31 */
-    void *trampoline_dst = AllocMem(trampoline_length, MEMF_CLEAR);
-    uint32_t trampoline_data_offset = (uintptr_t)&mpcore_pde - (uintptr_t)mpcore_trampoline;
-    int cpu;
-    uint64_t *cpu_stack;
-    uint64_t tmp;
-    tls_t   *__tls;
-
     /* Run the generic timer off the crystal so CNTPCT matches CNTFRQ;
      * firmware leaves the prescaler at 1MHz. BCM2836_* is Pi 2/3 only. */
     if (__arm_arosintern.ARMI_PeripheralBase == (APTR)BCM2836_PERIPHYSBASE)
@@ -340,106 +142,9 @@ void bcm27xx_init(APTR _kernelBase, APTR _sysBase)
         wr32le(BCM2836_CTRL, 0);
         wr32le(BCM2836_PRESCALER, 0x80000000);
     }
+#endif
 
-    /* Register the boot CPU as an IPI receiver first, or IPIs aimed
-     * at it are dropped. Secondaries do it in cpu_Register. */
-    if (__arm_arosintern.ARMI_InitCore)
-        __arm_arosintern.ARMI_InitCore(_kernelBase, _sysBase);
-
-    bug("[Kernel:BCM27xx] Initialising Multicore System\n");
-    D(bug("[Kernel:BCM27xx] %s: Copy SMP trampoline from %p to %p (%d bytes)\n", __PRETTY_FUNCTION__, trampoline_src, trampoline_dst, trampoline_length));
-
-    bcopy(trampoline_src, trampoline_dst, trampoline_length);
-
-    D(bug("[Kernel:BCM27xx] %s: Patching data for trampoline at offset %d\n", __PRETTY_FUNCTION__, trampoline_data_offset));
-
-    /* Read TTBR0_EL1, TCR_EL1, MAIR_EL1 for secondary cores */
-    asm volatile("mrs %0, ttbr0_el1" : "=r"(tmp));
-    ((uint64_t *)(trampoline_dst + trampoline_data_offset))[0] = tmp; /* pde / TTBR0 */
-    ((uint64_t *)(trampoline_dst + trampoline_data_offset))[1] = (uint64_t)cpu_Register;
-
-    /* Store TCR_EL1 and MAIR_EL1 for trampoline */
-    asm volatile("mrs %0, tcr_el1" : "=r"(tmp));
-    ((uint64_t *)(trampoline_dst + trampoline_data_offset))[4] = tmp; /* TCR */
-    asm volatile("mrs %0, mair_el1" : "=r"(tmp));
-    ((uint64_t *)(trampoline_dst + trampoline_data_offset))[5] = tmp; /* MAIR */
-
-    for (cpu = 1; cpu < 4; cpu++)
-    {
-        const char *method = bcm27xx_cpu_enable_method(cpu);
-        int psci = method && (method[0] == 'p');
-
-        if (psci && !bcm27xx_psci_conduit())
-        {
-            bug("[Kernel:BCM27xx] CPU #%02d: no PSCI conduit in the tree, left parked\n", cpu);
-            continue;
-        }
-
-        cpu_stack = (uint64_t *)AllocMem(AROS_STACKSIZE * sizeof(uint64_t), MEMF_CLEAR);
-        ((uint64_t *)(trampoline_dst + trampoline_data_offset))[2] = (uint64_t)&cpu_stack[AROS_STACKSIZE - sizeof(IPTR)];
-
-        __tls = (tls_t *)AllocMem(sizeof(tls_t) + sizeof(struct cpu_ipidata), MEMF_CLEAR);
-        __tls->SysBase = _sysBase;
-        __tls->KernelBase = _kernelBase;
-        __tls->CPUNumber = cpu;     /* logical id - GetCPUNumber reads this */
-        /* The core itself must not allocate before it has a task */
-        if ((__tls->ThisTask = cpu_InitBootStrap(SysBase, cpu)) == NULL)
-        {
-            FreeMem(__tls, sizeof(tls_t) + sizeof(struct cpu_ipidata));
-            FreeMem(cpu_stack, AROS_STACKSIZE * sizeof(uint64_t));
-            continue;
-        }
-        aarch64_flush_cache(((uintptr_t)__tls) & ~63, 512);
-        ((uint64_t *)(trampoline_dst + trampoline_data_offset))[3] = (uint64_t)__tls;
-
-        D(bug("[Kernel:BCM27xx] %s: Attempting to wake CPU #%02d (%s)\n", __PRETTY_FUNCTION__, cpu, psci ? "psci" : "spin-table"));
-        D(bug("[Kernel:BCM27xx] %s: CPU #%02d Stack @ 0x%p (sp=0x%p)\n", __PRETTY_FUNCTION__, cpu, cpu_stack, ((uint64_t *)(trampoline_dst + trampoline_data_offset))[2]));
-        D(bug("[Kernel:BCM27xx] %s: CPU #%02d TLS @ 0x%p\n", __PRETTY_FUNCTION__, cpu, ((uint64_t *)(trampoline_dst + trampoline_data_offset))[3]));
-
-        aarch64_flush_cache((uintptr_t)trampoline_dst, 512);
-
-        /* Lock the startup spinlock */
-        KrnSpinLock(&startup_lock, NULL, SPINLOCK_MODE_WRITE);
-
-        dsb();
-
-        if (psci)
-        {
-            int64_t err = bcm27xx_psci_call(PSCI_CPU_ON_AARCH64,
-                                            bcm27xx_cpu_mpidr(cpu),
-                                            (uint64_t)(uintptr_t)trampoline_dst, 0);
-
-            if (err)
-            {
-                bug("[Kernel:BCM27xx] CPU #%02d: PSCI CPU_ON failed (%d)\n", cpu, (int)err);
-                KrnSpinUnLock(&startup_lock);
-                cpu_DisposeBootStrap(__tls->ThisTask, SysBase);
-                continue;
-            }
-        }
-        else
-        {
-            /* The parked core polls with the MMU off, so the entry
-             * address has to reach memory, not just our cache. */
-            volatile uint64_t *release = bcm27xx_cpu_release_addr(cpu);
-
-            D(bug("[Kernel:BCM27xx] %s: CPU #%02d release @ 0x%p\n", __PRETTY_FUNCTION__, cpu, release));
-
-            *release = (uint64_t)(uintptr_t)trampoline_dst;
-            aarch64_flush_cache(((uintptr_t)release) & ~63, 64);
-
-            dsb();
-            sev();
-        }
-
-        /* cpu_Register unlocks it once the core is up */
-        if (!bcm27xx_wait_core(KernelBase))
-        {
-            bug("[Kernel:BCM27xx] CPU #%02d did not report in\n", cpu);
-            KrnSpinUnLock(&startup_lock);
-        }
-    }
-#endif /* __AROSEXEC_SMP__ */
+    krnStartCPUs(_kernelBase, _sysBase);
 }
 
 void bcm27xx_init_cpu(APTR _kernelBase, APTR _sysBase)
@@ -675,4 +380,41 @@ int bcm27xx_ser_getc(void)
         return (int)rd32le(PL011_0_BASE + PL011_DR);
 
     return -1;
+}
+
+/* PM watchdog block: BCM2712 has it at /soc/watchdog@7d200000 */
+static uintptr_t bcm27xx_pm_base(void)
+{
+    uintptr_t base = (uintptr_t)__arm_arosintern.ARMI_PeripheralBase;
+
+    return base + ((__arm_arosintern.ARMI_Platform == 0x2712) ? 0x1200000 : 0x100000);
+}
+
+/* Full chip reset through the BCM283x PM watchdog */
+void bcm27xx_reset(void)
+{
+    uintptr_t pm = bcm27xx_pm_base();
+    uint32_t rstc = rd32le(pm + 0x1c);          /* PM_RSTC */
+
+    wr32le(pm + 0x24, 0x5a000000 | 10);         /* PM_WDOG: short timeout */
+    wr32le(pm + 0x1c, 0x5a000000 | (rstc & ~0x30) | 0x20); /* full reset */
+    for (;;)
+        asm volatile("wfe");
+}
+
+/*
+ * The same reset, but with the boot partition set to 63 first: the
+ * firmware reads that as "do not boot" and drops the board into its
+ * low-power state instead. The partition number lives in the even bits
+ * of PM_RSTS, so 63 is 0x555.
+ */
+void bcm27xx_poweroff(void)
+{
+    uintptr_t pm = bcm27xx_pm_base();
+    uint32_t rsts = rd32le(pm + 0x20);          /* PM_RSTS */
+
+    rsts &= ~0xfffffaaa;
+    wr32le(pm + 0x20, 0x5a000000 | rsts | 0x555);
+
+    bcm27xx_reset();
 }
