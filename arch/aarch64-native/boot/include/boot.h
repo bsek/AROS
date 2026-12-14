@@ -28,8 +28,6 @@
  */
 #define BOOT_MAX_SHNUM          (BOOT_STACK_SIZE / 128)
 
-#define KERNEL_VIRT_ADDRESS     0xf8000000UL
-
 void explicit_mem_init(void *, unsigned long);
 size_t mem_avail();
 size_t mem_used();

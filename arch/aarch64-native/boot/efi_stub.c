@@ -19,7 +19,7 @@ typedef uint64_t efi_status_t;
 typedef void *efi_handle_t;
 
 #define EFI_SUCCESS             0
-#define EFI_ALLOCATE_ANY_PAGES  0
+#define EFI_ALLOCATE_MAX_ADDRESS 1
 #define EFI_LOADER_DATA         2
 #define EFI_FILE_MODE_READ      1
 #define EFI_MEMORY_WB           0x8
@@ -210,7 +210,9 @@ uintptr_t efi_main(efi_handle_t image, struct efi_system_table *st)
         return 0;
     }
 
-    if (bs->allocate_pages(EFI_ALLOCATE_ANY_PAGES, EFI_LOADER_DATA,
+    /* Below 4GB, in the first range */
+    kernel = 0xffffffffUL;
+    if (bs->allocate_pages(EFI_ALLOCATE_MAX_ADDRESS, EFI_LOADER_DATA,
                            EFI_KERNEL_AREA >> 12, &kernel) != EFI_SUCCESS)
     {
         efi_puts("AROS: no memory for the kernel\n");

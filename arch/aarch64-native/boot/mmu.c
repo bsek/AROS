@@ -217,21 +217,6 @@ void mmu_enter_efi(int el)
         :: "r"(MAIR_VALUE), "r"(TCR_VALUE), "r"((uintptr_t)efi_pud) : "memory");
 }
 
-void mmu_unmap_section(uintptr_t virt, uintptr_t length)
-{
-    /* Round down to 2MB boundary */
-    uintptr_t start = virt & ~(2*1024*1024UL - 1);
-    uintptr_t end = (virt + length + 2*1024*1024UL - 1) & ~(2*1024*1024UL - 1);
-
-    while (start < end)
-    {
-        uint64_t *slot = mmu_slot(start);
-        if (slot)
-            *slot = 0;
-        start += 2*1024*1024UL;
-    }
-}
-
 /*
  * Map a section of memory using 2MB block descriptors.
  *
@@ -262,6 +247,16 @@ void mmu_map_section(uintptr_t phys, uintptr_t virt, uintptr_t length, int norma
      * 4GB the 2MB PMD path stays: the first four PUD slots are table
      * pointers and must not be clobbered.
      */
+    /* A range across 4GB: the 2MB part, then the 1GB part */
+    if (virt < 0x100000000UL && virt + length > 0x100000000UL)
+    {
+        uintptr_t low = 0x100000000UL - virt;
+
+        mmu_map_section(phys, virt, low, normal, cacheable, ap, tex);
+        mmu_map_section(phys + low, virt + low, length - low, normal, cacheable, ap, tex);
+        return;
+    }
+
     if (virt >= 0x100000000UL)
     {
         if ((virt | phys) & ((1UL << 30) - 1))

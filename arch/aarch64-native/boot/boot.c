@@ -171,6 +171,8 @@ void query_memory()
 
                 uint64_t lower = base;
                 uint64_t upper = base + size;
+                /* The kernel stays below 4GB; above becomes a range of its own */
+                uint64_t split = (lower < 0x100000000UL && upper > 0x100000000UL) ? 0x100000000UL : upper;
 
                 kprintf("[BOOT] System memory range %d: %p-%p\n", ranges, lower, upper - 1);
 
@@ -186,7 +188,7 @@ void query_memory()
 
                 boottag++;
                 boottag->ti_Tag = KRN_MEMUpper;
-                boottag->ti_Data = upper;
+                boottag->ti_Data = split;
 
                 /* The kernel is loaded at the top of the first range, and the
                    loader lowers that tag in place as it does so. */
@@ -195,6 +197,12 @@ void query_memory()
 
                 boottag++;
                 ranges++;
+
+                if (split < upper)
+                {
+                    boot_tag(KRN_MEMLower, split);
+                    boot_tag(KRN_MEMUpper, upper);
+                }
 
                 mmu_map_section(lower, lower, upper - lower, 1, 1, 3, 1);
             }
@@ -418,7 +426,6 @@ void boot(uintptr_t dtb_addr, uintptr_t arch, uintptr_t dummy2, uintptr_t dummy3
          * so an unaligned kernel_phys maps the kernel off its own image. */
         kernel_phys = (*mem_upper - total_size_ro - total_size_rw)
                           & ~(2*1024*1024UL - 1);
-        kernel_virt = KERNEL_VIRT_ADDRESS;
 
         /*
          * The firmware may have placed the live DTB inside the region we
@@ -439,6 +446,9 @@ void boot(uintptr_t dtb_addr, uintptr_t arch, uintptr_t dummy2, uintptr_t dummy3
                 kprintf("[BOOT] DTB overlaps kernel area, kernel moved down to %p\n", kernel_phys);
             }
         }
+
+        /* Identity mapped: a fixed kernel address can fall in RAM or MMIO */
+        kernel_virt = kernel_phys;
 
         kprintf("[BOOT] Zeroing kernel memory at %p (%ld bytes)...\n", kernel_phys, total_size_ro + total_size_rw);
         bzero((void*)kernel_phys, total_size_ro + total_size_rw);
@@ -465,12 +475,7 @@ void boot(uintptr_t dtb_addr, uintptr_t arch, uintptr_t dummy2, uintptr_t dummy3
 
         DBOOT(kprintf("[BOOT] Topmost memory address: %p\n", *mem_upper));
 
-        /* Unmap memory at physical location of kernel. In future this has to be eventually changed */
-        mmu_unmap_section(kernel_phys, total_size_ro + total_size_rw);
-
-        /* map kernel memory - RW during boot (kernel will set RO later) */
-        mmu_map_section(kernel_phys, kernel_virt, total_size_ro, 1, 1, 3, 1);
-        mmu_map_section(kernel_phys + total_size_ro, kernel_virt + total_size_ro, total_size_rw, 1, 1, 3, 1);
+        /* query_memory() mapped it RW with the rest of RAM (kernel sets RO later) */
 
         entry = (void (*)(struct TagItem *))kernel_virt;
 
@@ -563,7 +568,8 @@ void boot(uintptr_t dtb_addr, uintptr_t arch, uintptr_t dummy2, uintptr_t dummy3
     /* If device tree is in high kernel memory then parse it again */
     if (dt_total_size() > 0)
     {
-        void * dt_location = (void *)(KERNEL_VIRT_ADDRESS + total_size_ro - ((dt_total_size() + 31) & ~31) - ((dt_mem_usage + 31) & ~31));
+        /* Below the blob copy at the end of the kernel's RO area */
+        void * dt_location = (void *)((uintptr_t)fdt - ((dt_mem_usage + 31) & ~31));
         kprintf("[BOOT] Creating device tree in kernel area at %p\n", dt_location);
 
         explicit_mem_init(dt_location, (dt_mem_usage + 31) & ~31);

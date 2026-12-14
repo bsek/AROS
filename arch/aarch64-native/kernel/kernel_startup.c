@@ -386,14 +386,22 @@ void __attribute__((used)) kernel_cstart(struct TagItem *msg)
      */
     for (memrange = 1; memrange < nmemranges; memrange++)
     {
-        struct MemHeader *emh = (struct MemHeader *)memranges[memrange].lower;
-        IPTR esize = memranges[memrange].upper - memranges[memrange].lower;
+        IPTR elower = memranges[memrange].lower, eupper = memranges[memrange].upper;
+        struct MemHeader *emh;
+        IPTR esize;
 
-        if (esize < 4096)
+        /* Under UEFI the bootstrap can sit in any range */
+        if (elower >= protlower && elower < protupper)
+            elower = protupper;
+        if (eupper < elower + 4096)
             continue;
+        emh = (struct MemHeader *)elower;
+        esize = eupper - elower;
 
         krnCreateTLSFMemHeader("System Memory", 0, emh, esize,
             MEMF_FAST | MEMF_PUBLIC | MEMF_KICK | MEMF_LOCAL);
+        if (protlower > elower && protlower < eupper)
+            ((struct MemHeaderExt *)emh)->mhe_AllocAbs((struct MemHeaderExt *)emh, protupper - protlower, (void *)protlower);
         ADDTAIL(&SysBase->MemList, &emh->mh_Node);
 
         D(bug("[Kernel] Added memory range %d: 0x%p -> 0x%p\n", memrange,
