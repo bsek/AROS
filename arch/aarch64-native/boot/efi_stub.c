@@ -65,7 +65,7 @@ struct efi_boot_services
     void *free_pages;
     efi_status_t (*get_memory_map)(uint64_t *, void *, uint64_t *, uint64_t *, uint32_t *);
     efi_status_t (*allocate_pool)(int, uint64_t, void **);
-    void *free_pool;
+    efi_status_t (*free_pool)(void *);
     void *create_event, *set_timer, *wait_for_event, *signal_event, *close_event, *check_event;
     void *install_protocol, *reinstall_protocol, *uninstall_protocol;
     efi_status_t (*handle_protocol)(efi_handle_t, const struct efi_guid *, void **);
@@ -133,7 +133,9 @@ struct efi_gop_mode
 
 struct efi_gop
 {
-    void *query_mode, *set_mode, *blt;
+    efi_status_t (*query_mode)(struct efi_gop *, uint32_t, uint64_t *, struct efi_gop_mode_info **);
+    efi_status_t (*set_mode)(struct efi_gop *, uint32_t);
+    void *blt;
     struct efi_gop_mode *mode;
 };
 
@@ -213,6 +215,30 @@ static int efi_load_package(struct efi_boot_services *bs, efi_handle_t image)
     return ok;
 }
 
+/* Firmware often starts in a small default mode: take the largest */
+static void efi_gop_largest(struct efi_boot_services *bs, struct efi_gop *gop)
+{
+    struct efi_gop_mode_info *mi;
+    uint64_t size, best = 0;
+    uint32_t m, pick = gop->mode->mode;
+
+    for (m = 0; m < gop->mode->max_mode; m++)
+    {
+        if (gop->query_mode(gop, m, &size, &mi) != EFI_SUCCESS)
+            continue;
+        /* Formats 0-2 have a linear framebuffer */
+        if (mi->pixel_format <= 2 && (uint64_t)mi->width * mi->height > best)
+        {
+            best = (uint64_t)mi->width * mi->height;
+            pick = m;
+        }
+        bs->free_pool(mi);
+    }
+
+    if (pick != gop->mode->mode)
+        gop->set_mode(gop, pick);
+}
+
 /* The mode the firmware set; the protocol is gone after boot services */
 static void efi_collect_gfx(struct efi_boot_services *bs)
 {
@@ -224,6 +250,7 @@ static void efi_collect_gfx(struct efi_boot_services *bs)
     if (bs->locate_protocol(&GOP_GUID, 0, (void **)&gop) != EFI_SUCCESS ||
         !gop->mode || !gop->mode->info)
         return;
+    efi_gop_largest(bs, gop);
     mi = gop->mode->info;
 
     switch (mi->pixel_format)
