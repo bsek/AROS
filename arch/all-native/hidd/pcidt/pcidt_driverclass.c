@@ -14,7 +14,10 @@
 
 #include <aros/symbolsets.h>
 #include <aros/kernel.h>
+/* Platforms with chained message interrupts say so here */
+#if __has_include(<aros/irqtypes.h>)
 #include <aros/irqtypes.h>
+#endif
 #include <resources/kernel.h>
 
 #include <exec/types.h>
@@ -78,8 +81,9 @@ BOOL PCIDT_MapAt(struct pcidt_staticdata *psd, IPTR va, IPTR pa, IPTR size)
     {
         IPTR piece = (size > PCIDT_MAP_PIECE) ? PCIDT_MAP_PIECE : size;
 
+        /* Device memory: on AArch64 the mapping, not the bus, decides */
         if (!KrnMapGlobal((APTR)va, (APTR)pa, piece,
-                          MAP_Readable | MAP_Writable))
+                          MAP_Readable | MAP_Writable | MAP_CacheInhibit))
         {
             D(bug("[PCIDT:Driver] could not map %p+%p\n", pa, piece);)
             return FALSE;
@@ -503,45 +507,93 @@ static void pcidt_map64bars(struct pcidt_staticdata *psd,
     }
 }
 
+/* The node a phandle names */
+static fdt_node_t pcidt_phandle(ULONG phandle)
+{
+    fdt_node_t n;
+
+    for (n = FDT_Root(); n != FDT_NONE; n = FDT_NextNode(n))
+    {
+        if (FDT_GetPropU32(n, "phandle", 0) == phandle)
+            return n;
+    }
+    return FDT_NONE;
+}
+
+/* The controller a node's interrupts go to */
+static fdt_node_t pcidt_intparent(fdt_node_t node)
+{
+    for (; node != FDT_NONE; node = FDT_Parent(node))
+    {
+        if (FDT_HasProp(node, "interrupt-parent"))
+            return pcidt_phandle(FDT_GetPropU32(node, "interrupt-parent", 0));
+    }
+    return FDT_NONE;
+}
+
+/*
+ * The interrupt number a controller's specifier stands for. A GIC's is
+ * <type number flags>, numbered from the first SPI or PPI; any other
+ * controller's first cell is the source.
+ */
+static ULONG pcidt_specirq(fdt_node_t ctrl, const ULONG *spec)
+{
+    if (FDT_IsCompatible(ctrl, "arm,cortex-a15-gic") ||
+        FDT_IsCompatible(ctrl, "arm,gic-400") ||
+        FDT_IsCompatible(ctrl, "arm,gic-v3"))
+    {
+        return (ULONG)FDT_ReadCells(&spec[1], 1) +
+               (FDT_ReadCells(&spec[0], 1) ? 16 : 32);
+    }
+    return (ULONG)FDT_ReadCells(&spec[0], 1);
+}
+
 /*
  * Read the interrupt routing out of the tree.
  *
  * Each map entry is a child address (3 cells, as PCI nodes use), the
- * child interrupt (1 cell), the controller's phandle, and the source
- * on that controller (1 cell for the platform controller). Only the
- * parts the mask selects take part in the comparison - on these
- * bridges that is the pin alone, so all four INTx pins of every device
- * land on four fixed sources.
+ * child interrupt (1 cell), the controller's phandle, then the
+ * controller's own address and interrupt specifier, as long as its
+ * #address-cells and #interrupt-cells say. Only the parts the mask
+ * selects take part in the comparison - on these bridges that is the
+ * pin alone, so all four INTx pins of every device land on four fixed
+ * sources.
  */
-#define PCIDT_INTMAP_CELLS  6
-
 static void pcidt_intmap(fdt_node_t node, struct pcidt_bridge *b)
 {
-    ULONG len = 0, i, n;
+    ULONG len = 0, i, n = 0, cells;
     const ULONG *map = FDT_GetProp(node, "interrupt-map", &len);
     const ULONG *mask = FDT_GetProp(node, "interrupt-map-mask", NULL);
 
     b->intMapCount = 0;
 
-    if (!map || !mask || (len / 4) % PCIDT_INTMAP_CELLS)
+    if (!map || !mask)
         return;
 
     for (i = 0; i < 4; i++)
         b->intMask[i] = (ULONG)FDT_ReadCells(&mask[i], 1);
 
-    n = (len / 4) / PCIDT_INTMAP_CELLS;
-    if (n > PCIDT_MAX_INTMAP)
-        n = PCIDT_MAX_INTMAP;
-
-    for (i = 0; i < n; i++)
+    cells = len / 4;
+    for (i = 0; (i + 5 <= cells) && (n < PCIDT_MAX_INTMAP); n++)
     {
-        const ULONG *e = &map[i * PCIDT_INTMAP_CELLS];
-        ULONG c;
+        const ULONG *e = &map[i];
+        fdt_node_t ctrl = pcidt_phandle((ULONG)FDT_ReadCells(&e[4], 1));
+        ULONG pac, pic, c;
+
+        if (ctrl == FDT_NONE)
+            break;
+
+        pac = FDT_GetPropU32(ctrl, "#address-cells", 0);
+        pic = FDT_GetPropU32(ctrl, "#interrupt-cells", 1);
+        if (i + 5 + pac + pic > cells)
+            break;
 
         for (c = 0; c < 4; c++)
-            b->intMap[i].key[c] = (ULONG)FDT_ReadCells(&e[c], 1) &
+            b->intMap[n].key[c] = (ULONG)FDT_ReadCells(&e[c], 1) &
                                   b->intMask[c];
-        b->intMap[i].irq = (ULONG)FDT_ReadCells(&e[5], 1);
+        b->intMap[n].irq = pcidt_specirq(ctrl, &e[5 + pac]);
+
+        i += 5 + pac + pic;
     }
 
     b->intMapCount = n;
@@ -596,7 +648,8 @@ static void pcidt_msiirq(fdt_node_t node, struct pcidt_bridge *b)
     ULONG len = 0, off = 0, idx = 0;
     CONST_STRPTR names = FDT_GetProp(node, "interrupt-names", &len);
     const ULONG *irqs;
-    ULONG irqlen = 0;
+    ULONG irqlen = 0, cells;
+    fdt_node_t ctrl;
 
     b->msiIrq = 0;
 
@@ -620,11 +673,14 @@ static void pcidt_msiirq(fdt_node_t node, struct pcidt_bridge *b)
     if (off >= len)
         return;
 
+    ctrl = pcidt_intparent(node);
+    cells = (ctrl != FDT_NONE) ? FDT_GetPropU32(ctrl, "#interrupt-cells", 1) : 1;
+
     irqs = FDT_GetProp(node, "interrupts", &irqlen);
-    if (!irqs || ((idx + 1) * 4) > irqlen)
+    if (!irqs || ((idx + 1) * cells * 4) > irqlen)
         return;
 
-    b->msiIrq = (ULONG)FDT_ReadCells(&irqs[idx], 1);
+    b->msiIrq = pcidt_specirq(ctrl, &irqs[idx * cells]);
 
     D(bug("[PCIDT:Driver] message interrupts arrive on source %u\n",
           b->msiIrq);)
@@ -753,6 +809,7 @@ static ULONG pcidt_discover(struct pcidt_staticdata *psd)
              * but it has to be one nothing else owns, so a page is
              * allocated and kept for the purpose.
              */
+#if defined(IRQTYPE_MSI)
             if (b->msiIrq)
             {
                 APTR page = AllocMem(4096, MEMF_PUBLIC | MEMF_CLEAR);
@@ -799,6 +856,7 @@ static ULONG pcidt_discover(struct pcidt_staticdata *psd)
                 else if (page)
                     FreeMem(page, 4096);
             }
+#endif
 
             psd->bridgeCount++;
         }
