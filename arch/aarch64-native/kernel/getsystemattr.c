@@ -20,6 +20,7 @@
 #include "etask.h"
 #include "kernel_cpu.h"
 #endif
+#include "gentimer.h"
 
 #include <proto/kernel.h>
 
@@ -138,6 +139,12 @@ AROS_LH1(intptr_t, KrnGetSystemAttr,
 
     case KATTR_DebugLog:
         return (intptr_t)krnGetDebugLog();
+
+    case KATTR_PlatformTimer:
+        /* Only where the generic timer drives the tick */
+        if (__arm_arosintern.ARMI_InitTimer == &gentimer_init)
+            return (intptr_t)&gentimer_kpt;
+        return -1;
 
     default:
         return -1;

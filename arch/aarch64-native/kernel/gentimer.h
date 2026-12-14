@@ -8,6 +8,7 @@
 #define KERNEL_GENTIMER_H
 
 #include <exec/types.h>
+#include <aros/aarch64/platformtimer.h>
 #include <stdint.h>
 
 /* EL1 non-secure physical and virtual timers, banked per core */
@@ -16,6 +17,7 @@
 
 /* The PPI of the timer in use */
 extern uint32_t gentimer_ppi;
+extern struct KrnPlatformTimer gentimer_kpt;
 
 void gentimer_use_virtual(void);
 void gentimer_tick(void);
