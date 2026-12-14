@@ -42,6 +42,8 @@ static const struct efi_guid SIMPLE_FS_GUID =
     { 0x964e5b22, 0x6459, 0x11d2, { 0x8e, 0x39, 0x00, 0xa0, 0xc9, 0x69, 0x72, 0x3b } };
 static const struct efi_guid FILE_INFO_GUID =
     { 0x09576e92, 0x6d3f, 0x11d2, { 0x8e, 0x39, 0x00, 0xa0, 0xc9, 0x69, 0x72, 0x3b } };
+static const struct efi_guid GOP_GUID =
+    { 0x9042a9de, 0x23dc, 0x4a38, { 0x96, 0xfb, 0x7a, 0xde, 0xd0, 0x80, 0x51, 0x6a } };
 
 struct efi_text_output
 {
@@ -70,6 +72,11 @@ struct efi_boot_services
     void *reserved, *register_protocol_notify, *locate_handle, *locate_device_path;
     void *install_configuration_table, *load_image, *start_image, *exit, *unload_image;
     efi_status_t (*exit_boot_services)(efi_handle_t, uint64_t);
+    void *get_next_monotonic_count, *stall, *set_watchdog_timer;
+    void *connect_controller, *disconnect_controller;
+    void *open_protocol, *close_protocol, *open_protocol_information;
+    void *protocols_per_handle, *locate_handle_buffer;
+    efi_status_t (*locate_protocol)(const struct efi_guid *, void *, void **);
 };
 
 struct efi_system_table
@@ -109,6 +116,27 @@ struct efi_simple_fs
     efi_status_t (*open_volume)(struct efi_simple_fs *, struct efi_file **);
 };
 
+struct efi_gop_mode_info
+{
+    uint32_t version, width, height, pixel_format;
+    uint32_t mask[4];                   /* red, green, blue, reserved */
+    uint32_t pixels_per_scanline;
+};
+
+struct efi_gop_mode
+{
+    uint32_t max_mode, mode;
+    struct efi_gop_mode_info *info;
+    uint64_t info_size;
+    uint64_t fb_base, fb_size;
+};
+
+struct efi_gop
+{
+    void *query_mode, *set_mode, *blt;
+    struct efi_gop_mode *mode;
+};
+
 struct efi_memory_desc
 {
     uint32_t type;
@@ -118,6 +146,9 @@ struct efi_memory_desc
 
 /* For boot(): all zero when the loader was not UEFI */
 uintptr_t efi_pkg_start, efi_pkg_size, efi_kernel_top;
+uintptr_t efi_fb_base, efi_fb_size;
+uint32_t efi_fb_width, efi_fb_height, efi_fb_pitch, efi_fb_bpp;
+uint32_t efi_fb_mask[4];                /* red, green, blue, reserved */
 
 static struct efi_text_output *conout;
 
@@ -182,6 +213,54 @@ static int efi_load_package(struct efi_boot_services *bs, efi_handle_t image)
     return ok;
 }
 
+/* The mode the firmware set; the protocol is gone after boot services */
+static void efi_collect_gfx(struct efi_boot_services *bs)
+{
+    struct efi_gop *gop;
+    struct efi_gop_mode_info *mi;
+    uint32_t all;
+    int i;
+
+    if (bs->locate_protocol(&GOP_GUID, 0, (void **)&gop) != EFI_SUCCESS ||
+        !gop->mode || !gop->mode->info)
+        return;
+    mi = gop->mode->info;
+
+    switch (mi->pixel_format)
+    {
+    case 0:                             /* RGBX in memory */
+        efi_fb_mask[0] = 0x000000ff;
+        efi_fb_mask[1] = 0x0000ff00;
+        efi_fb_mask[2] = 0x00ff0000;
+        efi_fb_mask[3] = 0xff000000;
+        break;
+    case 1:                             /* BGRX in memory */
+        efi_fb_mask[0] = 0x00ff0000;
+        efi_fb_mask[1] = 0x0000ff00;
+        efi_fb_mask[2] = 0x000000ff;
+        efi_fb_mask[3] = 0xff000000;
+        break;
+    case 2:                             /* bit masks */
+        for (i = 0; i < 4; i++)
+            efi_fb_mask[i] = mi->mask[i];
+        break;
+    default:                            /* Blt only: no framebuffer */
+        return;
+    }
+
+    /* Whole bytes covering every mask */
+    all = efi_fb_mask[0] | efi_fb_mask[1] | efi_fb_mask[2] | efi_fb_mask[3];
+    for (efi_fb_bpp = 32; efi_fb_bpp > 8; efi_fb_bpp -= 8)
+        if (all & (0xffU << (efi_fb_bpp - 8)))
+            break;
+
+    efi_fb_width = mi->width;
+    efi_fb_height = mi->height;
+    efi_fb_pitch = mi->pixels_per_scanline * (efi_fb_bpp >> 3);
+    efi_fb_size = gop->mode->fb_size;
+    efi_fb_base = gop->mode->fb_base;
+}
+
 uintptr_t efi_main(efi_handle_t image, struct efi_system_table *st)
 {
     struct efi_boot_services *bs = st->boot_services;
@@ -210,6 +289,8 @@ uintptr_t efi_main(efi_handle_t image, struct efi_system_table *st)
         return 0;
     }
 
+    efi_collect_gfx(bs);
+
     /* Below 4GB, in the first range */
     kernel = 0xffffffffUL;
     if (bs->allocate_pages(EFI_ALLOCATE_MAX_ADDRESS, EFI_LOADER_DATA,
@@ -227,7 +308,8 @@ uintptr_t efi_main(efi_handle_t image, struct efi_system_table *st)
         bs->get_memory_map(&mapsize, map, &mapkey, &descsize, &descver) != EFI_SUCCESS)
         return 0;
 
-    efi_puts("AROS: leaving boot services\n");
+    efi_puts(efi_fb_base ? "AROS: framebuffer found, leaving boot services\n"
+                         : "AROS: leaving boot services\n");
     if (bs->exit_boot_services(image, mapkey) != EFI_SUCCESS)
     {
         /* The map changed underneath: once more */
