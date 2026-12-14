@@ -31,21 +31,44 @@
 #define GENTIMER_HZ     50
 
 static uint64_t gentimer_interval;
+/* Each core's next tick, in counter ticks */
+static uint64_t gentimer_next[AARCH64_MAXCPUS];
 
 uint32_t gentimer_ppi = GENTIMER_PPI;
+
+/* Shared with timer.device, see <aros/aarch64/platformtimer.h> */
+struct KrnPlatformTimer gentimer_kpt = { 0, GENTIMER_PPI, 0, 0 };
 
 /* Under a hypervisor (HVF, KVM) only the virtual timer is the guest's */
 void gentimer_use_virtual(void)
 {
     gentimer_ppi = GENTIMER_VIRT_PPI;
+    gentimer_kpt.kpt_IRQ = GENTIMER_VIRT_PPI;
+    gentimer_kpt.kpt_Virtual = 1;
 }
 
-static inline void gentimer_arm(void)
+static inline uint32_t gentimer_cpu(void)
 {
+#if defined(__AROSEXEC_SMP__)
+    return GetCPUNumber();
+#else
+    return 0;
+#endif
+}
+
+/* Compare for the earlier of this core's tick and timer.device's deadline */
+static inline void gentimer_arm(uint32_t cpu)
+{
+    uint64_t when = gentimer_next[cpu];
+    uint64_t d = gentimer_kpt.kpt_Deadline;
+
+    if (d && (int64_t)(d - when) < 0)
+        when = d;
+
     if (gentimer_ppi == GENTIMER_VIRT_PPI)
-        __asm__ volatile("msr cntv_tval_el0, %0" :: "r"(gentimer_interval));
+        __asm__ volatile("msr cntv_cval_el0, %0; isb" :: "r"(when));
     else
-        __asm__ volatile("msr cntp_tval_el0, %0" :: "r"(gentimer_interval));
+        __asm__ volatile("msr cntp_cval_el0, %0; isb" :: "r"(when));
 }
 
 #if defined(__AROSEXEC_SMP__)
@@ -73,14 +96,34 @@ void gentimer_sched_tick(void)
 
 void gentimer_tick(void)
 {
-    /* Reload the compare for the next quantum. */
-    gentimer_arm();
+    struct KrnPlatformTimer *kpt = &gentimer_kpt;
+    uint32_t cpu = gentimer_cpu();
+    uint64_t now = KrnPlatformTimerRead();
+    uint64_t d = kpt->kpt_Deadline;
+
+    /* timer.device's deadline: it sets the next one from its handler */
+    if (d && KernelBase && (int64_t)(now - d) >= 0)
+    {
+        krnRunIRQHandlers(KernelBase, kpt->kpt_IRQ);
+        now = KrnPlatformTimerRead();
+    }
+
+    if ((int64_t)(now - gentimer_next[cpu]) < 0)
+    {
+        gentimer_arm(cpu);
+        return;
+    }
+
+    gentimer_next[cpu] += gentimer_interval;
+    if ((int64_t)(gentimer_next[cpu] - now) <= 0)
+        gentimer_next[cpu] = now + gentimer_interval;
+    gentimer_arm(cpu);
 
 #if defined(__AROSEXEC_SMP__)
     /* The PPI is banked: each core expires its own quantum, VBlank stays on core 0 */
     gentimer_sched_tick();
 
-    if (GetCPUNumber() != 0)
+    if (cpu != 0)
         return;
 #endif
 
@@ -113,11 +156,13 @@ void gentimer_init_core(void)
 
         __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(freq));
         gentimer_interval = freq / GENTIMER_HZ;
+        gentimer_kpt.kpt_Frequency = (ULONG)freq;
     }
 
     __arm_arosintern.ARMI_IRQEnable(gentimer_ppi);
 
-    gentimer_arm();
+    gentimer_next[gentimer_cpu()] = KrnPlatformTimerRead() + gentimer_interval;
+    gentimer_arm(gentimer_cpu());
     if (gentimer_ppi == GENTIMER_VIRT_PPI)
         __asm__ volatile("msr cntv_ctl_el0, %0" :: "r"((uint64_t)1));
     else
