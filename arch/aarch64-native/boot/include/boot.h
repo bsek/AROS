@@ -47,6 +47,9 @@ void platform_late(uint64_t first_mem_size);
 
 /* From efi_stub.c, zero unless started by UEFI */
 extern uintptr_t efi_pkg_start, efi_pkg_size, efi_kernel_top;
+extern uintptr_t efi_fb_base, efi_fb_size;
+extern uint32_t efi_fb_width, efi_fb_height, efi_fb_pitch, efi_fb_bpp;
+extern uint32_t efi_fb_mask[4];
 
 extern uint8_t __bootstrap_start;
 extern uint8_t __bootstrap_end;

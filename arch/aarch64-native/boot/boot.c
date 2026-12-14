@@ -10,6 +10,7 @@
 #include <utility/tagitem.h>
 #include <aros/macros.h>
 #include <aros/kernel.h>
+#include <hardware/vbe.h>
 #include <string.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -210,6 +211,83 @@ void query_memory()
     }
 }
 
+/* UEFI's framebuffer, as the VBE mode bootloader.resource publishes */
+static struct vbe_mode efi_vbe;
+
+static void efi_fbmask(uint32_t mask, unsigned char *size, unsigned char *pos)
+{
+    *size = *pos = 0;
+    while (mask && !(mask & 1))
+    {
+        mask >>= 1;
+        (*pos)++;
+    }
+    while (mask & 1)
+    {
+        mask >>= 1;
+        (*size)++;
+    }
+}
+
+static void efi_fb_tags(void)
+{
+    struct TagItem *t, *end = boottag;
+    uintptr_t fs = efi_fb_base & ~4095UL;
+    uintptr_t fe = (efi_fb_base + efi_fb_size + 4095) & ~4095UL;
+
+    efi_vbe.mode_attributes = VM_SUPPORTED | VM_COLOR | VM_GRAPHICS |
+                              VM_NO_VGA_HW | VM_NO_VGA_MEM | VM_LINEAR_FB;
+    efi_vbe.bytes_per_scanline = efi_fb_pitch;
+    efi_vbe.x_resolution = efi_fb_width;
+    efi_vbe.y_resolution = efi_fb_height;
+    efi_vbe.bits_per_pixel = efi_fb_bpp;
+    efi_vbe.number_of_planes = 1;
+    efi_vbe.memory_model = VMEM_RGB;
+    efi_vbe.phys_base = efi_fb_base;
+    efi_fbmask(efi_fb_mask[0], &efi_vbe.red_mask_size, &efi_vbe.red_field_position);
+    efi_fbmask(efi_fb_mask[1], &efi_vbe.green_mask_size, &efi_vbe.green_field_position);
+    efi_fbmask(efi_fb_mask[2], &efi_vbe.blue_mask_size, &efi_vbe.blue_field_position);
+    efi_fbmask(efi_fb_mask[3], &efi_vbe.reserved_mask_size, &efi_vbe.reserved_field_position);
+
+    boot_tag(KRN_VBEModeInfo, (IPTR)&efi_vbe);
+    boot_tag(KRN_FBAddr, efi_fb_base);
+
+    kprintf("[BOOT] UEFI framebuffer %dx%dx%d @ %p\n", efi_fb_width, efi_fb_height,
+            efi_fb_bpp, efi_fb_base);
+
+    /* In RAM (QEMU ramfb): cut it out of its range, the part on the far
+       side becoming a range of its own */
+    for (t = tmp_stack_ptr - BOOT_STACK_SIZE - BOOT_TAGS_SIZE; t + 1 < end; t++)
+    {
+        IPTR lo = t[0].ti_Data, hi = t[1].ti_Data;
+
+        if (t[0].ti_Tag != KRN_MEMLower || t[1].ti_Tag != KRN_MEMUpper ||
+            fs >= hi || fe <= lo)
+            continue;
+
+        if (&t[1].ti_Data == mem_upper)
+        {
+            /* The kernel goes at the top of the first range: raise its floor */
+            if (fs > lo)
+            {
+                boot_tag(KRN_MEMLower, lo);
+                boot_tag(KRN_MEMUpper, fs);
+            }
+            t[0].ti_Data = fe;
+        }
+        else
+        {
+            t[1].ti_Data = fs;
+            if (hi > fe)
+            {
+                boot_tag(KRN_MEMLower, fe);
+                boot_tag(KRN_MEMUpper, hi);
+            }
+        }
+        break;
+    }
+}
+
 void boot(uintptr_t dtb_addr, uintptr_t arch, uintptr_t dummy2, uintptr_t dummy3)
 {
     void (*entry)(struct TagItem *) = NULL;
@@ -277,6 +355,8 @@ void boot(uintptr_t dtb_addr, uintptr_t arch, uintptr_t dummy2, uintptr_t dummy3
     /* UEFI set memory aside for the kernel; elsewhere might be in use */
     if (efi_kernel_top && mem_upper && efi_kernel_top <= *mem_upper)
         *mem_upper = efi_kernel_top;
+    if (efi_fb_base)
+        efi_fb_tags();
 
     kprintf("[BOOT] DTB @ %p, size %d\n", (void *)dtb_addr, dt_total_size());
     kprintf("[BOOT] Bootstrap @ %08x-%08x\n", &__bootstrap_start, &__bootstrap_end);
