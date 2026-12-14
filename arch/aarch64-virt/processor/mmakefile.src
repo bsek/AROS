@@ -1,0 +1,15 @@
+
+include $(SRCDIR)/config/aros.cfg
+
+# The virt platform builds the native AArch64 code (aarch64-native).
+#MM- kernel-processor-virt-aarch64 : kernel-processor-native-aarch64
+#MM- kernel-processor-virt-aarch64-quick : kernel-processor-native-aarch64-quick
+
+#MM kernel-processor-virt-aarch64 : includes
+
+USER_INCLUDES := -I$(SRCDIR)/rom/processor -I$(SRCDIR)/arch/aarch64-native/processor
+
+%build_archspecific mainmmake=kernel-processor modname=processor maindir=rom/processor \
+    arch=virt-aarch64 files=processor_frequency
+
+%common
