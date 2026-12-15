@@ -23,6 +23,9 @@ ifeq ($(ARCH),sbi)
     # through the i2c HIDD, which needs nothing at link time.
     USER_LDFLAGS := -static -lfdt
 endif
+ifeq ($(ARCH),virt)
+    USER_LDFLAGS := -static -lfdt
+endif
 
 #MM kernel-battclock : includes kernel-battclock-$(ARCH)-$(CPU)
 #MM kernel-battclock-linklib : includes kernel-battclock-$(ARCH)-$(CPU)
