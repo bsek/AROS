@@ -1,0 +1,14 @@
+include $(SRCDIR)/config/aros.cfg
+
+# The PL031 is found in the device tree; rom/battclock links libfdt
+USER_INCLUDES := -I$(SRCDIR)/arch/all-native/linklibs/fdt/include
+
+#MM kernel-battclock-virt-aarch64 : linklibs-fdt
+
+%build_archspecific \
+  mainmmake=kernel-battclock modname=battclock maindir=rom/battclock \
+  arch=virt-aarch64 \
+  cppflags="$(CPPFLAGS) $(USER_INCLUDES)" \
+  files="battclock_init readbattclock writebattclock"
+
+%common
