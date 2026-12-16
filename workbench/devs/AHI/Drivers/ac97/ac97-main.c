@@ -127,7 +127,8 @@ _AHIsub_AllocAudio(struct TagItem         *taglist,
         dd->irq.is_Code = (APTR)play_int;
         dd->irq.is_Data = AudioCtrl;
 
-        AddIntServer(INTB_KERNEL + ac97Base->irq_num, &dd->irq);
+        /* Through the PCI driver, which also routes and unmasks INTx */
+        HIDD_PCIDevice_AddInterrupt(ac97Base->pcidevice, &dd->irq);
     }
 
     D(bug("AHI: AllocAudio: Everything OK\n"));
@@ -157,7 +158,7 @@ _AHIsub_FreeAudio(struct AHIAudioCtrlDrv *AudioCtrl,
 
     D(bug("AHI: FreeAudio\n"));
 
-    RemIntServer(INTB_KERNEL + ac97Base->irq_num, &dd->irq);
+    HIDD_PCIDevice_RemoveInterrupt(ac97Base->pcidevice, &dd->irq);
 
     D(bug("AHI: FreeAudio: IRQ removed\n"));
 

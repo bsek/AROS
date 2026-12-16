@@ -111,8 +111,6 @@ static AROS_UFH3(void, Enumerator,
             ac97Base->mixerbase = (APTR)value;
             OOP_GetAttr(device, aHidd_PCIDevice_Base1, &value);
             ac97Base->dmabase = (APTR)value;
-            OOP_GetAttr(device, aHidd_PCIDevice_INTLine, &value);
-            ac97Base->irq_num = (ULONG)value;
 
             D(
                 bug("[AHI:AC97] %s: Mixer IO base @ %p\n", __func__, ac97Base->mixerbase);
@@ -134,7 +132,9 @@ static AROS_UFH3(void, Enumerator,
 #if defined(__AROS__) && (__WORDSIZE==64)
             ac97Base->buffer = CreatePool(MEMF_CLEAR | MEMF_31BIT, 131072, 65536);
 #endif
-            if((value = (IPTR)AllocMem((8 * 32) + ALIGN_AC97OUT, MEMF_PUBLIC | MEMF_31BIT | MEMF_CLEAR)) != 0) {
+            /* The PCI driver knows which memory the card can reach */
+            OOP_GetAttr(device, aHidd_PCIDevice_Driver, &value);
+            if((value = (IPTR)HIDD_PCIDriver_AllocPCIMem((OOP_Object *)value, (8 * 32) + ALIGN_AC97OUT)) != 0) {
                 ac97Base->PCM_out = (APTR)ALIGN_AC97(value);
                 D(bug("[AHI:AC97] %s: PCM_out base @ %p\n", __func__, ac97Base->PCM_out));
 
