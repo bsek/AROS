@@ -73,6 +73,7 @@ ARM_BSP := aros-$(AROS_TARGET_CPU)-bsp.rom
 #MM kernel-hidd-gfx \
 #MM kernel-hidd-gfx-headlessgfx \
 #MM kernel-hidd-efifbgfx \
+#MM kernel-hidd-virtiogpu \
 #MM kernel-hidd-input \
 #MM kernel-hidd-kbd \
 #MM kernel-hidd-mouse \
@@ -102,7 +103,7 @@ PKG_RSRC_ARCH := processor battclock
 PKG_DEVS      := input gameport keyboard console virtio USBHardware/pcixhci
 PKG_DEVS_ARCH := timer
 PKG_HANDLERS  := con ram afs cdrom sfs pfs3 fat
-PKG_HIDDS     := hiddclass inputclass gfx efifbgfx keyboard mouse bus storage pci pcidt
+PKG_HIDDS     := hiddclass inputclass gfx efifbgfx virtiogpu keyboard mouse bus storage pci pcidt
 # Without a UEFI framebuffer (-kernel) a gfx driver that draws nowhere lets the boot go on
 PKG_MISC      := $(AROSDIR)/Storage/Drivers/headlessgfx.hidd
 PKG_CLASSES   := USB/hub USB/hubss USB/hid USB/bootkeyboard USB/bootmouse USB/massstorage
