@@ -11,6 +11,7 @@
 #include <hidd/hidd.h>
 #include <hidd/gfx.h>
 #include <oop/oop.h>
+#include <string.h>
 
 #define DEBUG 0
 #include <aros/debug.h>
@@ -215,4 +216,82 @@ OOP_Object *VirtioGPUDisplay__Hidd_Display__Show(OOP_Class *cl, OOP_Object *o, s
     ReleaseSemaphore(&xsd->lock);
 
     return msg->bitMap;
+}
+
+/* The Workbench opens at the size the host asks for */
+VOID VirtioGPUDisplay__Hidd_Display__NominalDimensions(OOP_Class *cl, OOP_Object *o, struct pHidd_Display_NominalDimensions *msg)
+{
+    ULONG w, h;
+
+    OOP_DoSuperMethod(cl, o, (OOP_Msg)msg);
+
+    VirtioGPU_PreferredSize(XSD(cl)->gpu, &w, &h);
+    if (msg->width)
+        *msg->width = w;
+    if (msg->height)
+        *msg->height = h;
+}
+
+static void VirtioGPU_UpdateCursor(struct VirtioGPUGfx_staticdata *xsd)
+{
+    VirtioGPU_SetCursor(xsd->gpu, xsd->cur_visible && xsd->cur_shape,
+                        xsd->cur_hotx, xsd->cur_hoty);
+}
+
+BOOL VirtioGPUDisplay__Hidd_Display__SetCursorShape(OOP_Class *cl, OOP_Object *o, struct pHidd_Display_SetCursorShape *msg)
+{
+    struct VirtioGPUGfx_staticdata *xsd = XSD(cl);
+    ULONG *image = VirtioGPU_CursorImage(xsd->gpu);
+    IPTR width = 0, height = 0;
+
+    if (!image)
+        return (BOOL)OOP_DoSuperMethod(cl, o, (OOP_Msg)msg);
+
+    xsd->cur_shape = FALSE;
+    if (msg->shape)
+    {
+        OOP_GetAttr(msg->shape, aHidd_BitMap_Width, &width);
+        OOP_GetAttr(msg->shape, aHidd_BitMap_Height, &height);
+        if (width > VIRTIO_GPU_CURSOR_SIZE)
+            width = VIRTIO_GPU_CURSOR_SIZE;
+        if (height > VIRTIO_GPU_CURSOR_SIZE)
+            height = VIRTIO_GPU_CURSOR_SIZE;
+
+        memset(image, 0, VIRTIO_GPU_CURSOR_SIZE * VIRTIO_GPU_CURSOR_SIZE * 4);
+        HIDD_BM_GetImage(msg->shape, (UBYTE *)image, VIRTIO_GPU_CURSOR_SIZE * 4,
+                         0, 0, width, height, vHidd_StdPixFmt_BGRA32);
+
+        /* The offsets lead from the hotspot to the corner */
+        xsd->cur_hotx = (msg->xoffset < 0) ? -msg->xoffset : 0;
+        xsd->cur_hoty = (msg->yoffset < 0) ? -msg->yoffset : 0;
+        xsd->cur_shape = TRUE;
+    }
+    VirtioGPU_UpdateCursor(xsd);
+
+    return TRUE;
+}
+
+BOOL VirtioGPUDisplay__Hidd_Display__SetCursorPos(OOP_Class *cl, OOP_Object *o, struct pHidd_Display_SetCursorPos *msg)
+{
+    struct VirtioGPUGfx_staticdata *xsd = XSD(cl);
+
+    if (!VirtioGPU_CursorImage(xsd->gpu))
+        return (BOOL)OOP_DoSuperMethod(cl, o, (OOP_Msg)msg);
+
+    VirtioGPU_MoveCursor(xsd->gpu, msg->x, msg->y);
+    return TRUE;
+}
+
+VOID VirtioGPUDisplay__Hidd_Display__SetCursorVisible(OOP_Class *cl, OOP_Object *o, struct pHidd_Display_SetCursorVisible *msg)
+{
+    struct VirtioGPUGfx_staticdata *xsd = XSD(cl);
+
+    if (!VirtioGPU_CursorImage(xsd->gpu))
+    {
+        OOP_DoSuperMethod(cl, o, (OOP_Msg)msg);
+        return;
+    }
+
+    xsd->cur_visible = msg->visible;
+    VirtioGPU_UpdateCursor(xsd);
 }

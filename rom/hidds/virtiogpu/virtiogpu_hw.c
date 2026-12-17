@@ -35,6 +35,7 @@ struct VirtioGPU
     __typeof__(*(device_t)0) devdata;
     device_t                dev;
     struct virtio_queue     *ctrlq;
+    struct virtio_queue     *cursorq;
     UBYTE                   *buf;
     UQUAD                   bufbus;
     struct SignalSemaphore  lock;
@@ -43,7 +44,19 @@ struct VirtioGPU
     volatile ULONG          waitmask;
     ULONG                   nextres;
     ULONG                   prefw, prefh;
+
+    /* Cursor queue entries are sent without waiting for them */
+    struct SignalSemaphore  curlock;
+    struct virtio_gpu_update_cursor *curcmd;
+    UQUAD                   curcmdbus;
+    ULONG                   *curimage;
+    ULONG                   curres;
+    ULONG                   curhotx, curhoty;
+    LONG                    curx, cury;     /* Last position */
+    BOOL                    curvisible;
 };
+
+#define VGPU_CURSOR_BYTES   (VIRTIO_GPU_CURSOR_SIZE * VIRTIO_GPU_CURSOR_SIZE * 4)
 
 static AROS_INTH1(VirtioGPU_IRQ, struct VirtioGPU *, gpu)
 {
@@ -170,6 +183,7 @@ struct VirtioGPU *VirtioGPU_Open(struct Library *oopbase, OOP_Object *pcidev)
     VirtIOBase = &gpu->vb;
     dev = gpu->dev = &gpu->devdata;
     InitSemaphore(&gpu->lock);
+    InitSemaphore(&gpu->curlock);
 
     VirtIOBase->virtio_OOPBase = oopbase;
     VirtIOBase->virtio_HiddPCIDeviceAttrBase = OOP_ObtainAttrBase(IID_Hidd_PCIDevice);
@@ -199,6 +213,26 @@ struct VirtioGPU *VirtioGPU_Open(struct Library *oopbase, OOP_Object *pcidev)
         goto fail;
     gpu->bufbus = (UQUAD)(IPTR)HIDD_PCIDriver_CPUtoPCI(dev->dev_PCIDriverObject, gpu->buf);
 
+    /* Without a cursor the base class draws one */
+    gpu->cursorq = virtio_alloc_queue(dev, 1, VGPU_QUEUE_SIZE);
+    if (gpu->cursorq && virtio_hw_setup_queue(dev, 1, gpu->cursorq))
+    {
+        gpu->curcmd = HIDD_PCIDriver_AllocPCIMem(dev->dev_PCIDriverObject,
+                                                 VGPU_QUEUE_SIZE * sizeof(*gpu->curcmd));
+        gpu->curimage = HIDD_PCIDriver_AllocPCIMem(dev->dev_PCIDriverObject, VGPU_CURSOR_BYTES);
+    }
+    if (gpu->curcmd && gpu->curimage)
+        gpu->curcmdbus = (UQUAD)(IPTR)HIDD_PCIDriver_CPUtoPCI(dev->dev_PCIDriverObject, gpu->curcmd);
+    else
+    {
+        if (gpu->curcmd)
+            HIDD_PCIDriver_FreePCIMem(dev->dev_PCIDriverObject, gpu->curcmd);
+        if (gpu->curimage)
+            HIDD_PCIDriver_FreePCIMem(dev->dev_PCIDriverObject, gpu->curimage);
+        gpu->curcmd = NULL;
+        gpu->curimage = NULL;
+    }
+
     gpu->irq.is_Node.ln_Type = NT_INTERRUPT;
     gpu->irq.is_Node.ln_Name = "virtio-gpu";
     gpu->irq.is_Code = (VOID_FUNC)VirtioGPU_IRQ;
@@ -227,6 +261,12 @@ fail:
         HIDD_PCIDriver_RemoveInterrupt(dev->dev_PCIDriverObject, pcidev, &gpu->irq);
     if (gpu->buf)
         HIDD_PCIDriver_FreePCIMem(dev->dev_PCIDriverObject, gpu->buf);
+    if (gpu->curcmd)
+        HIDD_PCIDriver_FreePCIMem(dev->dev_PCIDriverObject, gpu->curcmd);
+    if (gpu->curimage)
+        HIDD_PCIDriver_FreePCIMem(dev->dev_PCIDriverObject, gpu->curimage);
+    if (gpu->cursorq)
+        virtio_free_queue(gpu->cursorq);
     if (gpu->ctrlq)
         virtio_free_queue(gpu->ctrlq);
     virtio_hw_unmap(dev);
@@ -242,8 +282,8 @@ void VirtioGPU_PreferredSize(struct VirtioGPU *gpu, ULONG *width, ULONG *height)
     *height = gpu->prefh;
 }
 
-ULONG VirtioGPU_CreateResource(struct VirtioGPU *gpu, APTR pixels,
-                               ULONG stride, ULONG height)
+static ULONG VirtioGPU_NewResource(struct VirtioGPU *gpu, ULONG format, APTR pixels,
+                                   ULONG stride, ULONG height)
 {
     struct VirtIOBase *VirtIOBase = &gpu->vb;
     struct virtio_gpu_resource_create_2d *create;
@@ -257,7 +297,7 @@ ULONG VirtioGPU_CreateResource(struct VirtioGPU *gpu, APTR pixels,
     /* The host takes the row length from the width */
     create = VirtioGPU_Request(gpu, VIRTIO_GPU_CMD_RESOURCE_CREATE_2D, sizeof(*create));
     create->resource_id = res;
-    create->format = VIRTIO_GPU_FORMAT_B8G8R8X8_UNORM;
+    create->format = format;
     create->width = stride / 4;
     create->height = height;
     if (!VirtioGPU_Simple(gpu, sizeof(*create)))
@@ -286,6 +326,13 @@ ULONG VirtioGPU_CreateResource(struct VirtioGPU *gpu, APTR pixels,
 
     D(bug("[VirtioGPU] resource %u: %ux%u at %p\n", res, stride / 4, height, pixels));
     return res;
+}
+
+ULONG VirtioGPU_CreateResource(struct VirtioGPU *gpu, APTR pixels,
+                               ULONG stride, ULONG height)
+{
+    return VirtioGPU_NewResource(gpu, VIRTIO_GPU_FORMAT_B8G8R8X8_UNORM,
+                                 pixels, stride, height);
 }
 
 void VirtioGPU_DestroyResource(struct VirtioGPU *gpu, ULONG res)
@@ -360,4 +407,87 @@ BOOL VirtioGPU_Flush(struct VirtioGPU *gpu, ULONG res, ULONG stride,
     ReleaseSemaphore(&gpu->lock);
 
     return ok;
+}
+
+ULONG *VirtioGPU_CursorImage(struct VirtioGPU *gpu)
+{
+    return gpu->curimage;
+}
+
+/* Queue a cursor command. Caller holds curlock. */
+static void VirtioGPU_CursorCommand(struct VirtioGPU *gpu, ULONG type, LONG x, LONG y)
+{
+    struct virtio_queue *q = gpu->cursorq;
+    UWORD idx = q->q_Avail->idx;
+    UWORD slot = idx % q->q_Size;
+    struct virtio_gpu_update_cursor *cmd = &gpu->curcmd[slot];
+
+    /* Reuse a slot only once the device is done with it */
+    while ((UWORD)(idx - q->q_Used->idx) >= q->q_Size)
+        __sync_synchronize();
+
+    memset(cmd, 0, sizeof(*cmd));
+    cmd->hdr.type = type;
+    cmd->x = (x < 0) ? 0 : x;
+    cmd->y = (y < 0) ? 0 : y;
+    cmd->resource_id = gpu->curvisible ? gpu->curres : 0;
+    cmd->hot_x = gpu->curhotx;
+    cmd->hot_y = gpu->curhoty;
+
+    q->q_Desc[slot].addr  = gpu->curcmdbus + slot * sizeof(*cmd);
+    q->q_Desc[slot].len   = sizeof(*cmd);
+    q->q_Desc[slot].flags = 0;
+    q->q_Desc[slot].next  = 0;
+    q->q_Avail->ring[slot] = slot;
+
+    __sync_synchronize();
+    q->q_Avail->idx = idx + 1;
+    __sync_synchronize();
+    *q->q_Notify = q->q_Index;
+}
+
+void VirtioGPU_SetCursor(struct VirtioGPU *gpu, BOOL visible, ULONG hotx, ULONG hoty)
+{
+    if (!gpu->curimage)
+        return;
+
+    if (visible)
+    {
+        struct virtio_gpu_transfer_to_host_2d *xfer;
+
+        if (!gpu->curres)
+            gpu->curres = VirtioGPU_NewResource(gpu, VIRTIO_GPU_FORMAT_B8G8R8A8_UNORM,
+                                                gpu->curimage, VIRTIO_GPU_CURSOR_SIZE * 4,
+                                                VIRTIO_GPU_CURSOR_SIZE);
+        if (!gpu->curres)
+            return;
+
+        ObtainSemaphore(&gpu->lock);
+        xfer = VirtioGPU_Request(gpu, VIRTIO_GPU_CMD_TRANSFER_TO_HOST_2D, sizeof(*xfer));
+        xfer->r.width = VIRTIO_GPU_CURSOR_SIZE;
+        xfer->r.height = VIRTIO_GPU_CURSOR_SIZE;
+        xfer->resource_id = gpu->curres;
+        visible = VirtioGPU_Simple(gpu, sizeof(*xfer));
+        ReleaseSemaphore(&gpu->lock);
+    }
+
+    ObtainSemaphore(&gpu->curlock);
+    gpu->curvisible = visible;
+    gpu->curhotx = hotx;
+    gpu->curhoty = hoty;
+    VirtioGPU_CursorCommand(gpu, VIRTIO_GPU_CMD_UPDATE_CURSOR, gpu->curx, gpu->cury);
+    ReleaseSemaphore(&gpu->curlock);
+}
+
+void VirtioGPU_MoveCursor(struct VirtioGPU *gpu, LONG x, LONG y)
+{
+    if (!gpu->curimage)
+        return;
+
+    ObtainSemaphore(&gpu->curlock);
+    gpu->curx = x;
+    gpu->cury = y;
+    if (gpu->curvisible)
+        VirtioGPU_CursorCommand(gpu, VIRTIO_GPU_CMD_MOVE_CURSOR, x, y);
+    ReleaseSemaphore(&gpu->curlock);
 }

@@ -39,6 +39,11 @@ struct VirtioGPUGfx_staticdata
     struct SignalSemaphore  lock;
     LONG                    dx1, dy1, dx2, dy2;
 
+    /* Pointer state as graphics last set it */
+    BOOL                    cur_visible;
+    BOOL                    cur_shape;
+    ULONG                   cur_hotx, cur_hoty;
+
     OOP_MethodID            mid_Dispose;
     OOP_AttrBase            attrBases[ATTRBASES_NUM];
 };
