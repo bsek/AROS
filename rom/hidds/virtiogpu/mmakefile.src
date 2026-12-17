@@ -1,0 +1,24 @@
+
+include $(SRCDIR)/config/aros.cfg
+
+#MM kernel-hidd-virtiogpu : kernel-hidd-gfx-includes kernel-hidd-pci-includes \
+#MM     kernel-hidd-storage-includes kernel-virtio-includes
+
+FILES   :=  \
+        virtiogpu_init \
+        virtiogpu_hiddclass \
+        virtiogpu_displayclass \
+        virtiogpu_bitmapclass \
+        virtiogpu_hw
+
+# virtiogpu_hw.c builds virtio.device's transport in
+USER_INCLUDES := -I$(SRCDIR)/rom/devs/virtio
+USER_CPPFLAGS := -D__OOP_NOATTRBASES__
+# stdc.library is not there at ROM init
+USER_LDFLAGS := -static
+
+%build_module mmake=kernel-hidd-virtiogpu \
+  modname=virtiogpu modtype=hidd \
+  files=$(FILES) uselibs="hiddstubs"
+
+%common
