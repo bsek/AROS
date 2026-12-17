@@ -22,12 +22,17 @@
 #define VIRTIO_GPU_CMD_TRANSFER_TO_HOST_2D      0x0105
 #define VIRTIO_GPU_CMD_RESOURCE_ATTACH_BACKING  0x0106
 #define VIRTIO_GPU_CMD_RESOURCE_DETACH_BACKING  0x0107
+#define VIRTIO_GPU_CMD_UPDATE_CURSOR            0x0300
+#define VIRTIO_GPU_CMD_MOVE_CURSOR              0x0301
 
 #define VIRTIO_GPU_RESP_OK_NODATA               0x1100
 #define VIRTIO_GPU_RESP_OK_DISPLAY_INFO         0x1101
 
-/* Bytes B, G, R, X in memory */
+/* Bytes B, G, R, A / X in memory */
+#define VIRTIO_GPU_FORMAT_B8G8R8A8_UNORM        1
 #define VIRTIO_GPU_FORMAT_B8G8R8X8_UNORM        2
+
+#define VIRTIO_GPU_CURSOR_SIZE                  64
 
 #define VIRTIO_GPU_MAX_SCANOUTS                 16
 
@@ -120,6 +125,17 @@ struct virtio_gpu_resource_detach_backing
     ULONG   padding;
 };
 
+struct virtio_gpu_update_cursor
+{
+    struct virtio_gpu_ctrl_hdr hdr;
+    ULONG   scanout_id;
+    ULONG   x, y;
+    ULONG   padding;
+    ULONG   resource_id;
+    ULONG   hot_x, hot_y;
+    ULONG   padding2;
+};
+
 /* What the rest of the driver sees of the device */
 struct VirtioGPU;
 
@@ -135,5 +151,10 @@ BOOL VirtioGPU_SetScanout(struct VirtioGPU *gpu, ULONG res,
 /* Copy a rectangle to the host and redraw it */
 BOOL VirtioGPU_Flush(struct VirtioGPU *gpu, ULONG res, ULONG stride,
                      ULONG x, ULONG y, ULONG width, ULONG height);
+/* Cursor; NULL if the device has no cursor queue */
+ULONG *VirtioGPU_CursorImage(struct VirtioGPU *gpu);
+/* Upload the image (64x64 BGRA) and show it; FALSE hides the cursor */
+void VirtioGPU_SetCursor(struct VirtioGPU *gpu, BOOL visible, ULONG hotx, ULONG hoty);
+void VirtioGPU_MoveCursor(struct VirtioGPU *gpu, LONG x, LONG y);
 
 #endif /* VIRTIOGPU_HW_H */

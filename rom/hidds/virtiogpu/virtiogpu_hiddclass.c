@@ -105,6 +105,10 @@ VOID VirtioGPUGfx__Root__Get(OOP_Class *cl, OOP_Object *o, struct pRoot_Get *msg
         case aoHidd_Gfx_DisplayDefault:
             *msg->storage = (IPTR)XSD(cl)->display;
             return;
+
+        case aoHidd_Gfx_SupportsHWCursor:
+            *msg->storage = VirtioGPU_CursorImage(XSD(cl)->gpu) ? TRUE : FALSE;
+            return;
         }
     }
     OOP_DoSuperMethod(cl, o, (OOP_Msg)msg);
