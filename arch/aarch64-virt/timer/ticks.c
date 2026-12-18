@@ -70,8 +70,10 @@ void Timer0Setup(struct TimerBase *TimerBase)
     UQUAD deadline = 0, last;
 
 #if defined(__AROSEXEC_SMP__)
+    /* Exclusive up to the deadline write, or another core can overwrite
+     * our deadline with one computed from an older list */
     if (ExecLockBase)
-        ObtainLock(TimerBase->tb_ListLock, SPINLOCK_MODE_READ, 0);
+        ObtainLock(TimerBase->tb_ListLock, SPINLOCK_MODE_WRITE, 0);
 #endif
     if ((tr = (struct timerequest *)GetHead(&TimerBase->tb_Lists[TL_MICROHZ])) != NULL)
     {
@@ -96,11 +98,11 @@ void Timer0Setup(struct TimerBase *TimerBase)
         if (!deadline)
             deadline = 1;
     }
+
+    kpt->kpt_Deadline = deadline;
+    KrnPlatformTimerArm(kpt);
 #if defined(__AROSEXEC_SMP__)
     if (ExecLockBase)
         ReleaseLock(TimerBase->tb_ListLock, 0);
 #endif
-
-    kpt->kpt_Deadline = deadline;
-    KrnPlatformTimerArm(kpt);
 }
