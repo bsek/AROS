@@ -1001,6 +1001,38 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
      #[cfg_attr(target_os = "aix", link_name = "_Errno")]
      // SAFETY: this will always return the same pointer on a given thread.
      #[unsafe(ffi_const)]
+diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/library/std/src/sys/pal/unix/futex.rs rustc-1.98.1-src/library/std/src/sys/pal/unix/futex.rs
+--- rustc-1.98.1-src.orig/library/std/src/sys/pal/unix/futex.rs	2026-09-01 06:56:03.000000000 +0000
++++ rustc-1.98.1-src/library/std/src/sys/pal/unix/futex.rs	2026-12-18 09:40:22.000000000 +0000
+@@ -6,6 +6,7 @@
+     target_os = "openbsd",
+     target_os = "dragonfly",
+     target_os = "fuchsia",
++    target_os = "aros",
+ ))]
+ 
+ use crate::sync::atomic::Atomic;
+@@ -281,4 +282,20 @@
+ #[cfg(target_os = "fuchsia")]
+ pub fn futex_wake_all(futex: &Atomic<u32>) {
+     unsafe { super::fuchsia::zx_futex_wake(futex, u32::MAX) };
++}
++
++// AROS has no futex: the libc crate keeps waiters in a table of its own.
++#[cfg(target_os = "aros")]
++pub fn futex_wait(futex: &Atomic<u32>, expected: u32, timeout: Option<Duration>) -> bool {
++    unsafe { libc::aros_futex_wait(futex.as_ptr(), expected, timeout) }
+ }
++
++#[cfg(target_os = "aros")]
++pub fn futex_wake(futex: &Atomic<u32>) -> bool {
++    unsafe { libc::aros_futex_wake(futex.as_ptr(), 1) != 0 }
++}
++
++#[cfg(target_os = "aros")]
++pub fn futex_wake_all(futex: &Atomic<u32>) {
++    unsafe { libc::aros_futex_wake(futex.as_ptr(), u32::MAX) };
++}
 diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/library/std/src/sys/pal/unix/mod.rs rustc-1.98.1-src/library/std/src/sys/pal/unix/mod.rs
 --- rustc-1.98.1-src.orig/library/std/src/sys/pal/unix/mod.rs	2026-09-01 06:56:03.000000000 +0000
 +++ rustc-1.98.1-src/library/std/src/sys/pal/unix/mod.rs	2026-09-14 11:47:36.282753402 +0000
@@ -1178,6 +1210,61 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
          target_os = "illumos",
          target_os = "netbsd",
          target_os = "openbsd",
+diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/library/std/src/sys/sync/condvar/mod.rs rustc-1.98.1-src/library/std/src/sys/sync/condvar/mod.rs
+--- rustc-1.98.1-src.orig/library/std/src/sys/sync/condvar/mod.rs	2026-09-01 06:56:03.000000000 +0000
++++ rustc-1.98.1-src/library/std/src/sys/sync/condvar/mod.rs	2026-12-18 09:40:22.000000000 +0000
+@@ -10,6 +10,7 @@
+         target_os = "fuchsia",
+         all(target_family = "wasm", target_feature = "atomics"),
+         target_os = "hermit",
++        target_os = "aros",
+     ) => {
+         mod futex;
+         pub use futex::Condvar;
+diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/library/std/src/sys/sync/mutex/mod.rs rustc-1.98.1-src/library/std/src/sys/sync/mutex/mod.rs
+--- rustc-1.98.1-src.orig/library/std/src/sys/sync/mutex/mod.rs	2026-09-01 06:56:03.000000000 +0000
++++ rustc-1.98.1-src/library/std/src/sys/sync/mutex/mod.rs	2026-12-18 09:40:22.000000000 +0000
+@@ -9,6 +9,7 @@
+         target_os = "dragonfly",
+         all(target_family = "wasm", target_feature = "atomics"),
+         target_os = "hermit",
++        target_os = "aros",
+     ) => {
+         mod futex;
+         pub use futex::Mutex;
+diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/library/std/src/sys/sync/once/mod.rs rustc-1.98.1-src/library/std/src/sys/sync/once/mod.rs
+--- rustc-1.98.1-src.orig/library/std/src/sys/sync/once/mod.rs	2026-09-01 06:56:03.000000000 +0000
++++ rustc-1.98.1-src/library/std/src/sys/sync/once/mod.rs	2026-12-18 09:40:22.000000000 +0000
+@@ -19,6 +19,7 @@
+         target_os = "dragonfly",
+         target_os = "fuchsia",
+         target_os = "hermit",
++        target_os = "aros",
+     ) => {
+         mod futex;
+         pub use futex::{Once, OnceState};
+diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/library/std/src/sys/sync/rwlock/mod.rs rustc-1.98.1-src/library/std/src/sys/sync/rwlock/mod.rs
+--- rustc-1.98.1-src.orig/library/std/src/sys/sync/rwlock/mod.rs	2026-09-01 06:56:03.000000000 +0000
++++ rustc-1.98.1-src/library/std/src/sys/sync/rwlock/mod.rs	2026-12-18 09:40:22.000000000 +0000
+@@ -9,6 +9,7 @@
+         target_os = "fuchsia",
+         all(target_family = "wasm", target_feature = "atomics"),
+         target_os = "hermit",
++        target_os = "aros",
+        target_os = "motor",
+     ) => {
+         mod futex;
+diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/library/std/src/sys/sync/thread_parking/mod.rs rustc-1.98.1-src/library/std/src/sys/sync/thread_parking/mod.rs
+--- rustc-1.98.1-src.orig/library/std/src/sys/sync/thread_parking/mod.rs	2026-09-01 06:56:03.000000000 +0000
++++ rustc-1.98.1-src/library/std/src/sys/sync/thread_parking/mod.rs	2026-12-18 09:40:22.000000000 +0000
+@@ -10,6 +10,7 @@
+         target_os = "fuchsia",
+         target_os = "motor",
+         target_os = "hermit",
++        target_os = "aros",
+     ) => {
+         mod futex;
+         pub use futex::Parker;
 diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/library/std/src/sys/thread/unix.rs rustc-1.98.1-src/library/std/src/sys/thread/unix.rs
 --- rustc-1.98.1-src.orig/library/std/src/sys/thread/unix.rs	2026-09-01 06:56:03.000000000 +0000
 +++ rustc-1.98.1-src/library/std/src/sys/thread/unix.rs	2026-10-17 10:49:30.483414406 +0000
@@ -1263,6 +1350,383 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
      } else if #[cfg(target_os = "hermit")] {
          mod hermit_abi;
          // pub(crate) use hermit_abi::*;
+diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/vendor/libc-0.2.185/src/unix/aros/futex.rs rustc-1.98.1-src/vendor/libc-0.2.185/src/unix/aros/futex.rs
+--- rustc-1.98.1-src.orig/vendor/libc-0.2.185/src/unix/aros/futex.rs	1970-01-01 00:00:00.000000000 +0000
++++ rustc-1.98.1-src/vendor/libc-0.2.185/src/unix/aros/futex.rs	2026-12-18 09:40:22.000000000 +0000
+@@ -0,0 +1,373 @@
++//! Futexes for std's locks, which AROS does not have: a waiter queues itself
++//! under the futex address in a fixed hash table and waits for an exec
++//! signal it allocated for the wait. A timeout is a timer.device request on
++//! the waiter's stack, replied to the same signal.
++//!
++//! exec is called through its jump table with the base as the last argument;
++//! m68k and i386 pass arguments differently and only yield.
++
++use core::cell::UnsafeCell;
++use core::marker::Sync;
++use core::option::Option::{self, None, Some};
++use core::ptr;
++use core::sync::atomic::{AtomicU32, Ordering};
++use core::time::Duration;
++
++use crate::*;
++
++/// Waits while `*addr == expected` until aros_futex_wake() on `addr` or the
++/// relative `timeout` passes. Returns false on timeout only; it may return
++/// early, as a futex may.
++pub unsafe fn aros_futex_wait(addr: *const u32, expected: u32, timeout: Option<Duration>) -> bool {
++    imp::wait(addr, expected, timeout)
++}
++
++/// Wakes up to `count` waiters on `addr`, the longest waiting first, and
++/// returns how many there were.
++pub unsafe fn aros_futex_wake(addr: *const u32, count: u32) -> u32 {
++    imp::wake(addr, count)
++}
++
++#[cfg(any(target_arch = "m68k", target_arch = "x86"))]
++mod imp {
++    use super::*;
++
++    pub unsafe fn wait(addr: *const u32, expected: u32, _timeout: Option<Duration>) -> bool {
++        if (*(addr as *const AtomicU32)).load(Ordering::Relaxed) == expected {
++            sched_yield();
++        }
++        true
++    }
++
++    pub unsafe fn wake(_addr: *const u32, _count: u32) -> u32 {
++        0
++    }
++}
++
++#[cfg(not(any(target_arch = "m68k", target_arch = "x86")))]
++mod imp {
++    use super::*;
++
++    extern "C" {
++        static SysBase: *mut c_void;
++    }
++
++    /// Calls exec function `$lvo` with `$args` and SysBase last.
++    macro_rules! exec {
++        ($lvo:expr, fn($($ty:ty),*) -> $ret:ty $(, $arg:expr)*) => {{
++            let base = SysBase;
++            let f: unsafe extern "C" fn($($ty,)* *mut c_void) -> $ret =
++                core::mem::transmute(*(base as *const *const c_void).offset(-$lvo));
++            f($($arg,)* base)
++        }};
++    }
++
++    unsafe fn forbid() {
++        exec!(22, fn() -> ())
++    }
++    unsafe fn permit() {
++        exec!(23, fn() -> ())
++    }
++    unsafe fn find_task() -> *mut c_void {
++        exec!(49, fn(*const c_char) -> *mut c_void, ptr::null())
++    }
++    unsafe fn set_signal(new: u32, set: u32) -> u32 {
++        exec!(51, fn(u32, u32) -> u32, new, set)
++    }
++    unsafe fn wait_signals(set: u32) -> u32 {
++        exec!(53, fn(u32) -> u32, set)
++    }
++    unsafe fn signal(task: *mut c_void, set: u32) {
++        exec!(54, fn(*mut c_void, u32) -> (), task, set)
++    }
++    unsafe fn alloc_signal() -> i8 {
++        exec!(55, fn(i32) -> i8, -1)
++    }
++    unsafe fn free_signal(sig: i8) {
++        exec!(56, fn(i32) -> (), sig as i32)
++    }
++
++    // exec/nodes.h, exec/ports.h, exec/io.h, devices/timer.h
++    #[repr(C)]
++    struct Node {
++        succ: *mut Node,
++        pred: *mut Node,
++        ln_type: u8,
++        pri: i8,
++        name: *mut c_char,
++    }
++
++    #[repr(C)]
++    struct List {
++        head: *mut Node,
++        tail: *mut Node,
++        tail_pred: *mut Node,
++        lh_type: u8,
++        pad: u8,
++    }
++
++    #[repr(C)]
++    struct MsgPort {
++        node: Node,
++        flags: u8,
++        sig_bit: u8,
++        sig_task: *mut c_void,
++        msg_list: List,
++        // the SMP spinlock (0 = unlocked), with room to spare
++        spinlock: [u64; 4],
++    }
++
++    #[repr(C)]
++    struct IoRequest {
++        node: Node,
++        reply_port: *mut MsgPort,
++        length: u16,
++        device: *mut c_void,
++        unit: *mut c_void,
++        command: u16,
++        flags: u8,
++        error: i8,
++    }
++
++    // tr_time follows the padded IORequest
++    #[repr(C)]
++    struct TimeRequest {
++        io: IoRequest,
++        secs: u32,
++        micro: u32,
++    }
++
++    #[cfg(target_pointer_width = "64")]
++    const _: () = {
++        core::assert!(core::mem::offset_of!(MsgPort, sig_task) == 40);
++        core::assert!(core::mem::offset_of!(MsgPort, msg_list) == 48);
++        core::assert!(core::mem::offset_of!(IoRequest, command) == 64);
++        core::assert!(core::mem::offset_of!(TimeRequest, secs) == 72);
++        core::assert!(core::mem::size_of::<TimeRequest>() == 80);
++    };
++
++    const NT_MSGPORT: u8 = 4;
++    const PA_SIGNAL: u8 = 0;
++    const TR_ADDREQUEST: u16 = 9;
++    const UNIT_MICROHZ: usize = 0;
++
++    /// An opened timerequest; waits copy its device and unit. timer.device
++    /// is never closed: a detached thread may still be waiting at exit.
++    struct Timer(UnsafeCell<TimeRequest>);
++    unsafe impl Sync for Timer {}
++
++    static TIMER: Timer = Timer(UnsafeCell::new(unsafe { core::mem::zeroed() }));
++    static TIMER_STATE: AtomicU32 = AtomicU32::new(TIMER_UNOPENED);
++    const TIMER_UNOPENED: u32 = 0;
++    const TIMER_OPENING: u32 = 1;
++    const TIMER_OPEN: u32 = 2;
++    const TIMER_FAILED: u32 = 3;
++
++    unsafe fn timer() -> Option<*const TimeRequest> {
++        loop {
++            match TIMER_STATE.load(Ordering::Acquire) {
++                TIMER_OPEN => return Some(TIMER.0.get()),
++                TIMER_FAILED => return None,
++                TIMER_OPENING => {
++                    sched_yield();
++                }
++                _ => {
++                    if TIMER_STATE
++                        .compare_exchange(TIMER_UNOPENED, TIMER_OPENING, Ordering::Acquire, Ordering::Acquire)
++                        .is_err()
++                    {
++                        continue;
++                    }
++                    let tr = TIMER.0.get();
++                    (*tr).io.length = core::mem::size_of::<TimeRequest>() as u16;
++                    // OpenDevice(), LVO 74
++                    let err = exec!(74, fn(*const c_char, usize, *mut TimeRequest, u32) -> i32,
++                        b"timer.device\0".as_ptr() as *const c_char, UNIT_MICROHZ, tr, 0);
++                    let state = if err == 0 { TIMER_OPEN } else { TIMER_FAILED };
++                    TIMER_STATE.store(state, Ordering::Release);
++                }
++            }
++        }
++    }
++
++    struct Waiter {
++        next: *mut Waiter,
++        prev: *mut Waiter,
++        addr: *const u32,
++        task: *mut c_void,
++        mask: u32,
++        woken: bool,
++    }
++
++    /// The waiters of the addresses that hash to it, oldest first. The lock
++    /// is taken in Forbid(), so its holder is never preempted on its CPU.
++    struct Bucket {
++        lock: AtomicU32,
++        queue: UnsafeCell<(*mut Waiter, *mut Waiter)>,
++    }
++    unsafe impl Sync for Bucket {}
++
++    const BUCKETS: usize = 64;
++    static TABLE: [Bucket; BUCKETS] = [const {
++        Bucket { lock: AtomicU32::new(0), queue: UnsafeCell::new((ptr::null_mut(), ptr::null_mut())) }
++    }; BUCKETS];
++
++    fn bucket(addr: *const u32) -> &'static Bucket {
++        let a = addr as usize;
++        &TABLE[(a >> 2 ^ a >> 8) % BUCKETS]
++    }
++
++    impl Bucket {
++        unsafe fn lock(&self) {
++            forbid();
++            while self.lock.compare_exchange_weak(0, 1, Ordering::Acquire, Ordering::Relaxed).is_err() {
++                core::hint::spin_loop();
++            }
++        }
++
++        unsafe fn unlock(&self) {
++            self.lock.store(0, Ordering::Release);
++            permit();
++        }
++
++        unsafe fn push(&self, w: *mut Waiter) {
++            let q = &mut *self.queue.get();
++            (*w).next = ptr::null_mut();
++            (*w).prev = q.1;
++            if q.1.is_null() {
++                q.0 = w;
++            } else {
++                (*q.1).next = w;
++            }
++            q.1 = w;
++        }
++
++        unsafe fn remove(&self, w: *mut Waiter) {
++            let q = &mut *self.queue.get();
++            if (*w).prev.is_null() {
++                q.0 = (*w).next;
++            } else {
++                (*(*w).prev).next = (*w).next;
++            }
++            if (*w).next.is_null() {
++                q.1 = (*w).prev;
++            } else {
++                (*(*w).next).prev = (*w).prev;
++            }
++        }
++    }
++
++    pub unsafe fn wait(addr: *const u32, expected: u32, timeout: Option<Duration>) -> bool {
++        let value = &*(addr as *const AtomicU32);
++        // timer.device takes 32-bit seconds; longer waits are unlimited
++        let time = match timeout {
++            Some(d) if d.is_zero() => return value.load(Ordering::Relaxed) != expected,
++            Some(d) if d.as_secs() < u32::MAX as u64 => {
++                let micro = d.subsec_nanos().div_ceil(1000);
++                Some((d.as_secs() as u32 + micro / 1_000_000, micro % 1_000_000))
++            }
++            _ => None,
++        };
++        let template = match time {
++            Some(_) => match timer() {
++                Some(t) => Some(t),
++                None => {
++                    sched_yield();
++                    return true;
++                }
++            },
++            None => None,
++        };
++
++        let sig = alloc_signal();
++        if sig < 0 {
++            // no free signal: report a spurious wake-up
++            sched_yield();
++            return true;
++        }
++        let mask = 1u32 << sig;
++        let task = find_task();
++        let mut w = Waiter { next: ptr::null_mut(), prev: ptr::null_mut(), addr, task, mask, woken: false };
++        let w: *mut Waiter = &mut w;
++
++        let b = bucket(addr);
++        b.lock();
++        if value.load(Ordering::Relaxed) != expected {
++            b.unlock();
++            free_signal(sig);
++            return true;
++        }
++        b.push(w);
++        b.unlock();
++
++        let mut port: MsgPort = core::mem::zeroed();
++        let mut tr: TimeRequest = core::mem::zeroed();
++        if let (Some(t), Some((secs, micro))) = (template, time) {
++            port.node.ln_type = NT_MSGPORT;
++            port.flags = PA_SIGNAL;
++            port.sig_bit = sig as u8;
++            port.sig_task = task;
++            port.msg_list.head = &mut port.msg_list.tail as *mut *mut Node as *mut Node;
++            port.msg_list.tail_pred = &mut port.msg_list.head as *mut *mut Node as *mut Node;
++            tr.io.length = core::mem::size_of::<TimeRequest>() as u16;
++            tr.io.reply_port = &mut port;
++            tr.io.device = (*t).io.device;
++            tr.io.unit = (*t).io.unit;
++            tr.io.command = TR_ADDREQUEST;
++            tr.secs = secs;
++            tr.micro = micro;
++            // SendIO(), LVO 77
++            exec!(77, fn(*mut TimeRequest) -> (), &mut tr);
++        }
++        let timed = template.is_some();
++
++        // the waker sets `woken` and signals under the bucket lock, so the
++        // waiter only looks at it there
++        let woken = loop {
++            wait_signals(mask);
++            b.lock();
++            if (*w).woken {
++                b.unlock();
++                break true;
++            }
++            // CheckIO(), LVO 78
++            if timed && !exec!(78, fn(*mut TimeRequest) -> *mut c_void, &mut tr).is_null() {
++                b.remove(w);
++                b.unlock();
++                break false;
++            }
++            b.unlock();
++        };
++
++        if timed {
++            // AbortIO(), LVO 80; WaitIO(), LVO 79
++            if exec!(78, fn(*mut TimeRequest) -> *mut c_void, &mut tr).is_null() {
++                exec!(80, fn(*mut TimeRequest) -> i32, &mut tr);
++            }
++            exec!(79, fn(*mut TimeRequest) -> i32, &mut tr);
++        }
++        // a wake-up and a timeout may both have signalled
++        set_signal(0, mask);
++        free_signal(sig);
++        woken
++    }
++
++    pub unsafe fn wake(addr: *const u32, count: u32) -> u32 {
++        let b = bucket(addr);
++        let mut woken = 0;
++        b.lock();
++        let mut w = (*b.queue.get()).0;
++        while !w.is_null() && woken < count {
++            let next = (*w).next;
++            if (*w).addr == addr {
++                b.remove(w);
++                (*w).woken = true;
++                signal((*w).task, (*w).mask);
++                woken += 1;
++            }
++            w = next;
++        }
++        b.unlock();
++        woken
++    }
++}
 diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/vendor/libc-0.2.185/src/unix/aros/mman.rs rustc-1.98.1-src/vendor/libc-0.2.185/src/unix/aros/mman.rs
 --- rustc-1.98.1-src.orig/vendor/libc-0.2.185/src/unix/aros/mman.rs	1970-01-01 00:00:00.000000000 +0000
 +++ rustc-1.98.1-src/vendor/libc-0.2.185/src/unix/aros/mman.rs	2026-10-17 19:47:23.721433814 +0000
@@ -1461,8 +1925,8 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +}
 diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/vendor/libc-0.2.185/src/unix/aros/mod.rs rustc-1.98.1-src/vendor/libc-0.2.185/src/unix/aros/mod.rs
 --- rustc-1.98.1-src.orig/vendor/libc-0.2.185/src/unix/aros/mod.rs	1970-01-01 00:00:00.000000000 +0000
-+++ rustc-1.98.1-src/vendor/libc-0.2.185/src/unix/aros/mod.rs	2026-11-03 12:32:27.265692643 +0000
-@@ -0,0 +1,1175 @@
++++ rustc-1.98.1-src/vendor/libc-0.2.185/src/unix/aros/mod.rs	2026-12-18 09:40:22.000000000 +0000
+@@ -0,0 +1,1177 @@
 +//! Bindings for the AROS C library (posixc.library / stdc.library) and
 +//! pthread.library, as shipped in the AROS SDK.
 +//!
@@ -2576,6 +3040,8 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +    fn readlink(path: *const c_char, buf: *mut c_char, bufsiz: size_t) -> isize;
 +}
 +
++mod futex;
++pub use self::futex::*;
 +mod mman;
 +pub use self::mman::*;
 +

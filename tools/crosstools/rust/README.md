@@ -74,7 +74,9 @@ tree, as for the other crosstools.
   allocated memory, and ENOSYS stubs for the rest (fork, pwrite, ...) so
   that std's shared unix code links. This crate is the only one that
   defines these symbols; the libc crate in `crates/`, which programs build
-  against, declares them.
+  against, declares them. It also has futexes for std only
+  (`aros_futex_wait`/`aros_futex_wake`): waiters queue in a hash table and
+  sleep on an exec signal, timeouts go through timer.device.
 * std as a unix-family target: errno through `__stdc_geterrnoptr()`, the
   environment through `__stdcio_get_environptr()`, `arc4random_buf` for
   randomness, `pthread_setname_np` for thread names, `T:` as the temporary
@@ -82,8 +84,11 @@ tree, as for the other crosstools.
   with lseek, aligned allocations through stdc's `aligned_alloc` (posixc's
   `posix_memalign` would use a pthread's own heap; `canonicalize` passes
   `realpath` a buffer for the same reason), `available_parallelism`
-  through `sysconf`, and the platform lists of `sys/fs` and `sys/fd` extended for
-  what the AROS C library lacks (`readdir_r`, `futimens`, vectored I/O, ...).
+  through `sysconf`, Mutex, Condvar, RwLock, Once and thread parking on
+  those futexes rather than pthreads (an uncontended lock is one atomic
+  operation, not an exec semaphore), and the platform lists of `sys/fs` and
+  `sys/fd` extended for what the AROS C library lacks (`readdir_r`,
+  `futimens`, vectored I/O, ...).
 
 ## Known limitations
 
