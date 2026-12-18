@@ -55,3 +55,56 @@ static void __exit_timerbase(struct PosixCIntBase *PosixCBase)
 }
 
 ADD2CLOSELIB(__exit_timerbase, 0);
+
+/* A UNIT_MICROHZ request opened once for the library; each delay sends a
+   copy of it, so no call opens timer.device or allocates memory. */
+static struct timerequest __posixc_delayreq;
+static BOOL __posixc_delayopen;
+
+static int __init_delayreq(struct PosixCIntBase *PosixCBase)
+{
+    __posixc_delayreq.tr_node.io_Message.mn_Length = sizeof(__posixc_delayreq);
+    __posixc_delayopen = OpenDevice("timer.device", UNIT_MICROHZ,
+                                    (struct IORequest *)&__posixc_delayreq, 0) == 0;
+    return TRUE;
+}
+
+static void __exit_delayreq(struct PosixCIntBase *PosixCBase)
+{
+    if (__posixc_delayopen)
+    {
+        CloseDevice((struct IORequest *)&__posixc_delayreq);
+        __posixc_delayopen = FALSE;
+    }
+}
+
+ADD2INITLIB(__init_delayreq, 0);
+ADD2EXPUNGELIB(__exit_delayreq, 0);
+
+int __posixc_delay(ULONG secs, ULONG micro)
+{
+    struct MsgPort port;
+    struct timerequest req;
+    BYTE sig;
+
+    if (!__posixc_delayopen || (sig = AllocSignal(-1)) == -1)
+        return -1;
+
+    /* zeroed, which also leaves the SMP spinlock unlocked */
+    memset(&port, 0, sizeof(port));
+    port.mp_Node.ln_Type = NT_MSGPORT;
+    port.mp_Flags        = PA_SIGNAL;
+    port.mp_SigBit       = sig;
+    port.mp_SigTask      = FindTask(NULL);
+    NEWLIST(&port.mp_MsgList);
+
+    req = __posixc_delayreq;
+    req.tr_node.io_Message.mn_ReplyPort = &port;
+    req.tr_node.io_Command              = TR_ADDREQUEST;
+    req.tr_time.tv_secs                 = secs;
+    req.tr_time.tv_micro                = micro;
+    DoIO((struct IORequest *)&req);
+
+    FreeSignal(sig);
+    return 0;
+}
