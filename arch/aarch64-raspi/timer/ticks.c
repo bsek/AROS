@@ -59,7 +59,8 @@ void EClockSet(struct TimerBase *TimerBase)
  * the head MICROHZ request. Without this a request only completes on the
  * 100Hz tick, so a 1ms delay took 0..10ms (measured 6-9ms on RPi3).
  */
-#define TIMER_MIN_DELAY_US 10
+/* The arming loop below keeps the compare at least 2 counts ahead of CLO */
+#define TIMER_MIN_DELAY_US 2
 
 void Timer_Reprogram(struct TimerBase *TimerBase)
 {
