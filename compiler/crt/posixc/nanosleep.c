@@ -3,12 +3,10 @@
 
     POSIX.1-2008 function nanosleep().
 */
-#include <exec/exec.h>
-#include <proto/exec.h>
-#include <devices/timer.h>
-
 #include <errno.h>
 #include <unistd.h>
+
+#include "__posixc_time.h"
 
 /*****************************************************************************
 
@@ -43,9 +41,7 @@
 
 ******************************************************************************/
 {
-    struct MsgPort      *timerMsgPort;
-    struct timerequest  *timerIO;
-    int retval = -1;
+    ULONG secs, micro;
 
     /* Validate the requested interval (POSIX: EINVAL for an out-of-range
        nanosecond count or a NULL request). */
@@ -56,38 +52,25 @@
         return -1;
     }
 
-    /* FIXME: share TimerBase with gettimeofday and don't open/close it for each usleep call */
-    if((timerMsgPort = CreateMsgPort()))
+    /* Round up: the wait must not be shorter than asked */
+    micro = (req->tv_nsec + 999) / 1000;
+    secs  = req->tv_sec + micro / 1000000;
+    micro %= 1000000;
+
+    /* Nothing to wait for */
+    if ((secs || micro) && __posixc_delay(secs, micro) != 0)
     {
-        timerIO = (struct timerequest *) CreateIORequest(timerMsgPort, sizeof (struct timerequest));
-        if(timerIO)
-        {
-            if(OpenDevice("timer.device", UNIT_MICROHZ, (struct IORequest *) timerIO, 0) == 0)
-            {
-                timerIO->tr_node.io_Command = TR_ADDREQUEST;
-                timerIO->tr_time.tv_secs    = req->tv_sec;
-                timerIO->tr_time.tv_micro   = (req->tv_nsec+500)/1000;
-  
-                DoIO((struct IORequest *) timerIO);
-                retval = 0;
-
-                if (rem)
-                {
-                    rem->tv_sec = 0;
-                    rem->tv_nsec = 0;
-                }
-
-                CloseDevice((struct IORequest *) timerIO);
-            }
-            DeleteIORequest((struct IORequest *) timerIO);
-        }
-        DeleteMsgPort(timerMsgPort);
+        /* Could not set up the timer device. */
+        errno = EAGAIN;
+        return -1;
     }
 
-    /* Could not set up the timer device. */
-    if (retval != 0)
-        errno = EAGAIN;
+    if (rem)
+    {
+        rem->tv_sec = 0;
+        rem->tv_nsec = 0;
+    }
 
-    return retval;
+    return 0;
 } /* nanosleep() */
 

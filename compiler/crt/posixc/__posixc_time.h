@@ -3,6 +3,8 @@
 #define TimerBase (PosixCBase->timerBase)
 
 void __init_timerbase(struct PosixCIntBase *PosixCBase);
+/* Waits on timer.device's UNIT_MICROHZ; -1 if it cannot */
+int __posixc_delay(ULONG secs, ULONG micro);
 
 /* 2922 is the number of days between 1.1.1970 and 1.1.1978 (2 leap
    years and 6 normal). The former number is the start value
