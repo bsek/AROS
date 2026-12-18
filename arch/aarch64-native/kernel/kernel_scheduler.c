@@ -124,8 +124,10 @@ BOOL core_Schedule(void)
                     if ((task->tc_State != TS_SPIN) &&
                         (nexttask->tc_Node.ln_Pri <= task->tc_Node.ln_Pri))
                     {
-                        /* If the running task did not used it's whole quantum yet, let it work */
-                        if (!FLAG_SCHEDQUANTUM_ISSET)
+                        /* If the running task did not used it's whole quantum yet, let it work.
+                         * A yield ends the quantum early, but only for tasks of the same priority. */
+                        if (!FLAG_SCHEDQUANTUM_ISSET ||
+                            (SCHEDELAPSED_GET && (nexttask->tc_Node.ln_Pri < task->tc_Node.ln_Pri)))
                             corereschedule = FALSE;
                     }
                     break;
@@ -656,8 +658,10 @@ BOOL core_Schedule(void)
             {
                 if (nexttask->tc_Node.ln_Pri <= task->tc_Node.ln_Pri)
                 {
-                    /* If the running task did not used it's whole quantum yet, let it work */
-                    if (!FLAG_SCHEDQUANTUM_ISSET)
+                    /* If the running task did not used it's whole quantum yet, let it work.
+                     * A yield ends the quantum early, but only for tasks of the same priority. */
+                    if (!FLAG_SCHEDQUANTUM_ISSET ||
+                        (SCHEDELAPSED_GET && (nexttask->tc_Node.ln_Pri < task->tc_Node.ln_Pri)))
                         corereschedule = FALSE;
                 }
                 break;
