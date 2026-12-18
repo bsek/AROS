@@ -82,7 +82,9 @@ static ULONG eclockDelay(struct TimerBase *TimerBase, ULONG delay)
  * or EClock request. Without this a request only completes on the
  * 100Hz tick, so a 1ms delay took 0..10ms (measured 6-9ms on RPi3).
  */
-#define TIMER_MIN_DELAY_US 10
+/* The arming loop below keeps the compare at least 2 counts ahead of CLO.
+ * 3 lets the counter tick once while it arms without a retry. */
+#define TIMER_MIN_DELAY_US 3
 
 void Timer_Reprogram(struct TimerBase *TimerBase)
 {
@@ -129,6 +131,7 @@ void Timer_Reprogram(struct TimerBase *TimerBase)
         clo = *((volatile unsigned int *)(SYSTIMER_CLO));
         target = clo + delay;
         *((volatile unsigned int *)(SYSTIMER_C0 + (TICK_TIMER * 4))) = target;
+        delay++;    /* a retry arms one tick later, so a slow bus still ends it */
     } while ((LONG)(target - *((volatile unsigned int *)(SYSTIMER_CLO))) < 2);
 #if defined(__AROSEXEC_SMP__)
     if (ExecLockBase)
