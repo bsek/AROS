@@ -126,6 +126,9 @@ static void StarterFunc(void)
     ObtainSemaphore(&thread_sem);
     ReleaseSemaphore(&thread_sem);
 
+    // one search now, so later GetThreadId() calls need none
+    SetSelfSlot(GetThreadId(inf->task));
+
     // trim the name
     //inf->task->tc_Node.ln_Name[inf->oldlen];
 
@@ -348,6 +351,8 @@ static void *ThreadAffinity(void)
 #endif
 
     ObtainSemaphore(&thread_sem);
+
+    PrepareSelfSlot();
 
     // grab an empty thread slot
     threadnew = GetThreadId(NULL);
