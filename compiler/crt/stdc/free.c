@@ -10,6 +10,8 @@
 #include <exec/memory.h>
 #include <proto/exec.h>
 
+void __stdc_free_block(struct StdCIntBase *StdCBase, UBYTE *mem, size_t size);
+
 /*****************************************************************************
 
     NAME */
@@ -58,10 +60,8 @@
             mem -= AROS_ALIGN(sizeof(void *));
             free(((void **) mem)[0]);
         }
-        else {
-            size += MALLOC_HDRSIZE;
-            FreePooled (StdCBase->mempool, mem, size);
-        }
+        else
+            __stdc_free_block(StdCBase, mem, size);
     }
 
 } /* free */

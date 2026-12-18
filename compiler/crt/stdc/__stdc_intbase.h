@@ -27,6 +27,18 @@
 /* Some structs that are defined privately */
 struct signal_func_data;
 
+/* malloc.c: a lock that spins a little before it sleeps */
+struct __stdc_memlock {
+    struct SignalSemaphore  sleep;      /* held by next, queues the others */
+    struct Task * volatile  owner;
+    ULONG                   nest;
+    volatile ULONG          held;
+    volatile ULONG          guard;      /* keeps next alive while signalled */
+    volatile ULONG          asleep;     /* next waits for a signal */
+    struct Task * volatile  next;       /* gets the lock on release */
+    struct Task * volatile  grant;
+};
+
 /* malloc.c: what all the bases of one program share (the program's own
    base, its pthread workers', its vfork() child's): the malloc pool, and
    the global locale setlocale() changes. Found through a task storage
@@ -34,6 +46,9 @@ struct signal_func_data;
 struct __stdc_memctx {
     struct MinNode      node;
     APTR                pool;
+    /* guards pool and tcaches (the per-task caches of small blocks) */
+    struct __stdc_memlock lock;
+    struct MinList      tcaches;
     struct Task         *task;
     APTR                retaddr;
     ULONG               refcnt;
