@@ -170,6 +170,11 @@ void setDefaultPrefs(struct URL_Prefs *p)
   p->up_DefNewWindow    = DEF_DefNewWindow;
   p->up_DefLaunch       = DEF_DefLaunch;
 
+  // Browsers: Servo, enabled and first: the one launched when none runs
+  addBrowser(p, "Servo", "Extras:Networking/Servo/Servo \"%u\"", "SERVO.1", "", "TOFRONT", "OPEN \"%u\"", "OPEN \"%u\" NEW");
+  if(!IsListEmpty((struct List *)&p->up_BrowserList))
+    ((struct URL_BrowserNode *)p->up_BrowserList.mlh_TailPred)->ubn_Flags = 0;
+
   // Browsers: OWB
   addBrowser(p, "OWB", "OWB \"%u\"", "OWB", "", "SCREENTOFRONT", "OPENURL \"%u\"", "OPENURL \"%u\"");
 
