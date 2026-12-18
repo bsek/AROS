@@ -55,6 +55,7 @@
 
     BOOL switchpending = FLAG_SCHEDSWITCH_ISSET;
 
+    FLAG_SCHEDQUANTUM_SET;      /* Let tasks of the same priority run, too */
     FLAG_SCHEDSWITCH_SET;       /* Set scheduling attention */
 
     if (TDNESTCOUNT_GET < 0)                 /* If task switching enabled */

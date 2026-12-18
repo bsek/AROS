@@ -111,9 +111,9 @@
         Always returns 0. No error is reported.
 
     NOTES
-        On AROS the kernel's scheduler is run (KrnSchedule()); the task's
-        priority is not changed. The call does not guarantee that another
-        task runs before it returns.
+        On AROS this is exec's Reschedule(): tasks of the same priority run
+        first, and the caller's priority is not changed. Inside Forbid() or
+        Disable() the switch is put off until they end.
 
     SEE ALSO
         sched_get_priority_max(),
@@ -135,17 +135,11 @@
      * restoring it afterwards (the old way) left the task at -10 whenever a
      * task of its old priority was ready: that one ran instead, and the
      * restore never got the CPU back (two GL programs starved each other in
-     * turn, 2026-11-07). SetTaskPri() to the same priority does not
-     * reschedule, so the kernel is asked directly.
+     * turn, 2026-11-07).
      */
-    static APTR KernelBase;
-
     D(bug("%s()\n", __FUNCTION__));
 
-    if (!KernelBase)
-        KernelBase = OpenResource("kernel.resource");
-    if (KernelBase)
-        KrnSchedule();
+    Reschedule();
 #endif
 
     return 0;

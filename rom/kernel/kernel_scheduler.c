@@ -47,8 +47,10 @@ BOOL core_Schedule(void)
         pri = ((struct Task*)GetHead(&SysBase->TaskReady))->tc_Node.ln_Pri;
         if (pri <= task->tc_Node.ln_Pri)
         {
-            /* If the running task did not used it's whole quantum yet, let it work */
-            if (!FLAG_SCHEDQUANTUM_ISSET)
+            /* If the running task did not used it's whole quantum yet, let it work.
+             * A yield ends the quantum early, but only for tasks of the same priority. */
+            if (!FLAG_SCHEDQUANTUM_ISSET ||
+                (SCHEDELAPSED_GET && (pri < task->tc_Node.ln_Pri)))
                 return FALSE;
         }
     }
