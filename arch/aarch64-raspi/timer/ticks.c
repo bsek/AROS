@@ -74,8 +74,10 @@ void Timer_Reprogram(struct TimerBase *TimerBase)
     TimerClockRead(TimerBase, TRUE, NULL, &elapsed);
 
 #if defined(__AROSEXEC_SMP__)
+    /* Exclusive up to the compare write, or another core can overwrite
+     * our compare with one computed from an older list */
     if (ExecLockBase)
-        ObtainLock(TimerBase->tb_ListLock, SPINLOCK_MODE_READ, 0);
+        ObtainLock(TimerBase->tb_ListLock, SPINLOCK_MODE_WRITE, 0);
 #endif
     tr = (struct timerequest *)GetHead(&TimerBase->tb_Lists[TL_MICROHZ]);
     if (tr)
@@ -91,10 +93,6 @@ void Timer_Reprogram(struct TimerBase *TimerBase)
                 delay = left.tv_micro;
         }
     }
-#if defined(__AROSEXEC_SMP__)
-    if (ExecLockBase)
-        ReleaseLock(TimerBase->tb_ListLock, 0);
-#endif
 
     if (delay < TIMER_MIN_DELAY_US)
         delay = TIMER_MIN_DELAY_US;
@@ -107,4 +105,8 @@ void Timer_Reprogram(struct TimerBase *TimerBase)
         target = clo + delay;
         *((volatile unsigned int *)(SYSTIMER_C0 + (TICK_TIMER * 4))) = target;
     } while ((LONG)(target - *((volatile unsigned int *)(SYSTIMER_CLO))) < 2);
+#if defined(__AROSEXEC_SMP__)
+    if (ExecLockBase)
+        ReleaseLock(TimerBase->tb_ListLock, 0);
+#endif
 }
