@@ -27,16 +27,14 @@
 /* Some structs that are defined privately */
 struct signal_func_data;
 
-/* malloc.c: a lock that spins a little before it sleeps */
+/* malloc.c: a lock that spins while its holder runs */
 struct __stdc_memlock {
-    struct SignalSemaphore  sleep;      /* held by next, queues the others */
-    struct Task * volatile  owner;
+    struct SignalSemaphore  sleep;      /* the lock without atomics */
+    struct Task * volatile  held;       /* holder, or the task handed it */
     ULONG                   nest;
-    volatile ULONG          held;
-    volatile ULONG          guard;      /* keeps next alive while signalled */
-    volatile ULONG          asleep;     /* next waits for a signal */
-    struct Task * volatile  next;       /* gets the lock on release */
-    struct Task * volatile  grant;
+    volatile ULONG          guard;      /* protects sleepers */
+    struct Task * volatile  next;       /* waiter handed the lock on release */
+    struct MinList          sleepers;
 };
 
 /* malloc.c: what all the bases of one program share (the program's own

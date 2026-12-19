@@ -21,11 +21,13 @@
 
 #include "debug.h"
 
-/* Pool lock: spins, hands off to one queued waiter (next), nests for
-   memory handlers. */
-#if defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4)
-#define MEMLOCK_FAST    100
-#define MEMLOCK_SPIN    2000
+/* Pool lock. Waiters spin while the holder is on a CPU and sleep while it
+   is not, as a woken task may wait a whole quantum for its CPU. A release
+   hands the lock to the waiter that is next, if it runs. Nests for memory
+   handlers. */
+#if defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4) \
+    && (__SIZEOF_POINTER__ == 4 || defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_8))
+#define MEMLOCK_NEXT    100     /* spins before a waiter asks to be next */
 
 #if defined(__aarch64__)
 #define CPU_RELAX() __asm__ __volatile__("yield" ::: "memory")
@@ -34,6 +36,12 @@
 #else
 #define CPU_RELAX() __asm__ __volatile__("" ::: "memory")
 #endif
+
+struct ml_sleeper {
+    struct MinNode          node;
+    struct Task             *task;
+    volatile ULONG          woken;
+};
 
 static void ml_guard(struct __stdc_memlock *l)
 {
@@ -48,109 +56,110 @@ static void ml_unguard(struct __stdc_memlock *l)
     Permit();
 }
 
-static BOOL ml_take(struct __stdc_memlock *l, struct Task *me)
+static BOOL ml_offcpu(struct Task *t)
 {
-    if (__atomic_load_n(&l->grant, __ATOMIC_ACQUIRE) == me)
-        return TRUE;
-    return !l->held && !__atomic_exchange_n(&l->held, 1, __ATOMIC_ACQUIRE);
+    UBYTE state = t->tc_State;
+
+    return state == TS_READY || state == TS_WAIT;
 }
 
-/* Under the guard. One signal per sleep, so next can wait for each */
+/* Wait for a release while the holder is off its CPU */
+static void ml_sleep(struct __stdc_memlock *l, struct Task *me)
+{
+    struct ml_sleeper s;
+    struct Task *h;
+    BOOL slept = FALSE;
+
+    s.task = me;
+    s.woken = 0;
+    ml_guard(l);
+    AddTail((struct List *)&l->sleepers, (struct Node *)&s);
+    ml_unguard(l);
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+    h = __atomic_load_n(&l->held, __ATOMIC_ACQUIRE);
+    if (h && h != me && ml_offcpu(h)) {
+        slept = TRUE;
+        while (!s.woken)
+            Wait(SIGF_SINGLE);
+    }
+    ml_guard(l);
+    if (!s.woken)
+        Remove((struct Node *)&s);
+    ml_unguard(l);
+    /* Take the signal (maybe still on its way by IPI) sent to us */
+    if (s.woken && !slept)
+        Wait(SIGF_SINGLE);
+}
+
 static void ml_wake(struct __stdc_memlock *l)
 {
-    if (__atomic_load_n(&l->asleep, __ATOMIC_ACQUIRE)) {
-        l->asleep = 0;
-        Signal(l->next, SIGF_SINGLE);
+    struct ml_sleeper *s;
+    struct Task *t;
+
+    ml_guard(l);
+    while ((s = (struct ml_sleeper *)RemHead((struct List *)&l->sleepers))) {
+        t = s->task;
+        s->woken = 1;
+        Signal(t, SIGF_SINGLE);
     }
+    ml_unguard(l);
 }
 
 static void mem_lock(struct __stdc_memctx *ctx)
 {
     struct __stdc_memlock *l = &ctx->lock;
-    struct Task *me = FindTask(NULL);
-    BOOL armed = FALSE, signalled;
-    int i;
+    struct Task *me = FindTask(NULL), *h, *none;
+    int i = 0;
 
-    if (l->owner == me) {
+    if (l->held == me) {
         l->nest++;
         return;
     }
-    for (i = 0; i < MEMLOCK_SPIN; i++) {
-        if (ml_take(l, me))
-            goto locked;
-        if (i >= MEMLOCK_FAST && l->sleep.ss_QueueCount < 0
-                && AttemptSemaphore(&l->sleep))
-            goto next;
-        CPU_RELAX();
-    }
-    ObtainSemaphore(&l->sleep);
-
-next:
-    l->next = me;
-    __atomic_thread_fence(__ATOMIC_SEQ_CST);
-    for (i = 0; i < MEMLOCK_SPIN; i++) {
-        if (ml_take(l, me))
-            goto taken;
-        CPU_RELAX();
-    }
-    armed = TRUE;
     for (;;) {
-        __atomic_store_n(&l->asleep, 1, __ATOMIC_RELEASE);
-        __atomic_thread_fence(__ATOMIC_SEQ_CST);
-        if (ml_take(l, me))
+        h = __atomic_load_n(&l->held, __ATOMIC_ACQUIRE);
+        if (h == me)
             break;
-        Wait(SIGF_SINGLE);
+        none = NULL;
+        if (!h && __atomic_compare_exchange_n(&l->held, &none, me, 0,
+                __ATOMIC_ACQUIRE, __ATOMIC_RELAXED))
+            break;
+        none = NULL;
+        if (++i > MEMLOCK_NEXT && !l->next)
+            __atomic_compare_exchange_n(&l->next, &none, me, 0,
+                __ATOMIC_RELAXED, __ATOMIC_RELAXED);
+        if (h && ml_offcpu(h))
+            ml_sleep(l, me);
+        else
+            CPU_RELAX();
     }
-
-taken:
-    ml_guard(l);
-    signalled = armed && !l->asleep;
-    l->next = NULL;
-    l->asleep = 0;
-    ml_unguard(l);
-    l->grant = NULL;
-    /* Take the signal (maybe still on its way by IPI) sent for this sleep */
-    if (signalled)
-        Wait(SIGF_SINGLE);
-    ReleaseSemaphore(&l->sleep);
-
-locked:
-    l->owner = me;
+    /* Only a release clears next, and none runs while we hold the lock */
+    if (l->next == me)
+        l->next = NULL;
     l->nest = 1;
 }
 
 static void mem_unlock(struct __stdc_memctx *ctx)
 {
     struct __stdc_memlock *l = &ctx->lock;
+    struct Task *n;
 
     if (--l->nest > 0)
         return;
-    l->owner = NULL;
-    if (l->next) {
-        ml_guard(l);
-        if (l->next) {
-            /* held stays set */
-            __atomic_store_n(&l->grant, l->next, __ATOMIC_RELEASE);
-            __atomic_thread_fence(__ATOMIC_SEQ_CST);
-            ml_wake(l);
-            ml_unguard(l);
-            return;
-        }
-        ml_unguard(l);
-    }
-    __atomic_store_n(&l->held, 0, __ATOMIC_RELEASE);
+    n = l->next;
+    if (n && __atomic_compare_exchange_n(&l->next, &n, NULL, 0,
+            __ATOMIC_RELAXED, __ATOMIC_RELAXED) && !ml_offcpu(n))
+        __atomic_store_n(&l->held, n, __ATOMIC_RELEASE);
+    else
+        __atomic_store_n(&l->held, NULL, __ATOMIC_RELEASE);
     __atomic_thread_fence(__ATOMIC_SEQ_CST);
-    /* next may have gone to sleep since we looked */
-    if (l->asleep) {
-        ml_guard(l);
+    if (*(struct MinNode * volatile *)&l->sleepers.mlh_TailPred
+            != (struct MinNode *)&l->sleepers)
         ml_wake(l);
-        ml_unguard(l);
-    }
 }
 
 static BOOL mem_locked_by_me(struct __stdc_memctx *ctx)
 {
-    return ctx->lock.owner == FindTask(NULL);
+    return ctx->lock.held == FindTask(NULL);
 }
 #else
 static void mem_lock(struct __stdc_memctx *ctx)
@@ -455,6 +464,7 @@ int __init_memstuff(struct StdCIntBase *StdCBase)
             ctx->pool = CreatePool(MEMF_ANY, 65536L, 4096L);
             if(ctx->pool) {
                 InitSemaphore(&ctx->lock.sleep);
+                NEWLIST((struct List *)&ctx->lock.sleepers);
                 NEWLIST((struct List *)&ctx->tcaches);
                 ctx->task = me;
                 ctx->retaddr = __stdc_retaddr(me);
