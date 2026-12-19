@@ -21,13 +21,8 @@
 
 #include "debug.h"
 
-/* The pool lock. A SignalSemaphore hands itself to the first waiter, so
-   under contention every release waits for a task to be woken. Here tasks
-   spin instead. The one that has waited longest becomes next (it holds
-   the sleep semaphore, the others queue on it) and is handed the lock by
-   the next release, so no spinner starves; it only sleeps when the lock
-   is held for long. The lock nests, as memory handlers may free while the
-   pool is locked. */
+/* Pool lock: spins, hands off to one queued waiter (next), nests for
+   memory handlers. */
 #if defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4)
 #define MEMLOCK_FAST    100
 #define MEMLOCK_SPIN    2000
@@ -60,10 +55,20 @@ static BOOL ml_take(struct __stdc_memlock *l, struct Task *me)
     return !l->held && !__atomic_exchange_n(&l->held, 1, __ATOMIC_ACQUIRE);
 }
 
+/* Under the guard. One signal per sleep, so next can wait for each */
+static void ml_wake(struct __stdc_memlock *l)
+{
+    if (__atomic_load_n(&l->asleep, __ATOMIC_ACQUIRE)) {
+        l->asleep = 0;
+        Signal(l->next, SIGF_SINGLE);
+    }
+}
+
 static void mem_lock(struct __stdc_memctx *ctx)
 {
     struct __stdc_memlock *l = &ctx->lock;
     struct Task *me = FindTask(NULL);
+    BOOL armed = FALSE, signalled;
     int i;
 
     if (l->owner == me) {
@@ -88,9 +93,9 @@ next:
             goto taken;
         CPU_RELAX();
     }
+    armed = TRUE;
     for (;;) {
-        SetSignal(0, SIGF_SINGLE);
-        l->asleep = 1;
+        __atomic_store_n(&l->asleep, 1, __ATOMIC_RELEASE);
         __atomic_thread_fence(__ATOMIC_SEQ_CST);
         if (ml_take(l, me))
             break;
@@ -98,13 +103,15 @@ next:
     }
 
 taken:
-    /* No release signals us after this, drop a late one */
     ml_guard(l);
+    signalled = armed && !l->asleep;
     l->next = NULL;
     l->asleep = 0;
     ml_unguard(l);
     l->grant = NULL;
-    SetSignal(0, SIGF_SINGLE);
+    /* Take the signal (maybe still on its way by IPI) sent for this sleep */
+    if (signalled)
+        Wait(SIGF_SINGLE);
     ReleaseSemaphore(&l->sleep);
 
 locked:
@@ -125,8 +132,7 @@ static void mem_unlock(struct __stdc_memctx *ctx)
             /* held stays set */
             __atomic_store_n(&l->grant, l->next, __ATOMIC_RELEASE);
             __atomic_thread_fence(__ATOMIC_SEQ_CST);
-            if (l->asleep)
-                Signal(l->next, SIGF_SINGLE);
+            ml_wake(l);
             ml_unguard(l);
             return;
         }
@@ -137,8 +143,7 @@ static void mem_unlock(struct __stdc_memctx *ctx)
     /* next may have gone to sleep since we looked */
     if (l->asleep) {
         ml_guard(l);
-        if (l->asleep)
-            Signal(l->next, SIGF_SINGLE);
+        ml_wake(l);
         ml_unguard(l);
     }
 }
@@ -221,6 +226,7 @@ static void tc_drop(struct __stdc_memctx *ctx, struct __stdc_tcache *tc)
         }
     }
     Remove((struct Node *)tc);
+    tc->ctx = NULL;
     FreePooled(ctx->pool, tc, sizeof(*tc));
 }
 
@@ -256,7 +262,8 @@ static struct __stdc_tcache *tc_new(struct __stdc_memctx *ctx, struct Task *me)
     return tc;
 }
 
-static struct __stdc_tcache *tc_get(struct __stdc_memctx *ctx)
+/* Only malloc() creates a cache: free() must not allocate */
+static struct __stdc_tcache *tc_get(struct __stdc_memctx *ctx, BOOL create)
 {
     struct Task *me = FindTask(NULL);
     struct __stdc_tcache *tc;
@@ -266,7 +273,7 @@ static struct __stdc_tcache *tc_get(struct __stdc_memctx *ctx)
     tc = (struct __stdc_tcache *)GetTaskStorageSlot(__stdc_tcslot);
     if (tc && tc->ctx == ctx && tc->task == me)
         return tc;
-    return tc_new(ctx, me);
+    return create ? tc_new(ctx, me) : NULL;
 }
 
 /* Returns one block and puts up to half a cache more in the bin */
@@ -295,7 +302,7 @@ void __stdc_free_block(struct StdCIntBase *StdCBase, UBYTE *mem, size_t size)
 
     if (size <= TC_MAXSIZE) {
         int c = tc_class(size);
-        struct __stdc_tcache *tc = tc_get(ctx);
+        struct __stdc_tcache *tc = tc_get(ctx, FALSE);
 
         if (tc) {
             TC_NEXT(mem) = tc->bin[c];
@@ -370,7 +377,7 @@ void __stdc_free_block(struct StdCIntBase *StdCBase, UBYTE *mem, size_t size)
     /* Allocate the memory */
     if(size <= TC_MAXSIZE) {
         int c = tc_class(size);
-        struct __stdc_tcache *tc = tc_get(ctx);
+        struct __stdc_tcache *tc = tc_get(ctx, TRUE);
 
         if(tc && (mem = tc->bin[c])) {
             tc->bin[c] = TC_NEXT(mem);
@@ -477,29 +484,40 @@ int __init_memstuff(struct StdCIntBase *StdCBase)
 void __exit_memstuff(struct StdCIntBase *StdCBase)
 {
     struct __stdc_memctx *ctx = StdCBase->memctx;
+    struct __stdc_tcache *tc, *it;
+    struct Task *me = FindTask(NULL);
 
     D(bug("[%s] %s: task(0x%p), StdCBase(0x%p), acb_mempool(0x%p)\n", STDCNAME, __func__,
-          FindTask(NULL), StdCBase, StdCBase->mempool
+          me, StdCBase, StdCBase->mempool
          ));
 
     if(!ctx)
         return;
 
-    ObtainSemaphore(&__stdc_memsem);
     /* A pthread worker closes its bases at exit: return its cache. Not
-       from a memory handler inside malloc(), which still uses it. */
-    if(__stdc_tcslot > 0 && !mem_locked_by_me(ctx)) {
-        struct __stdc_tcache *tc;
-
-        tc = (struct __stdc_tcache *)GetTaskStorageSlot(__stdc_tcslot);
-        if(tc && tc->ctx == ctx && tc->task == FindTask(NULL)) {
-            mem_lock(ctx);
-            tc_drop(ctx, tc);
-            mem_unlock(ctx);
-            SetTaskStorageSlot(__stdc_tcslot, 0);
+       from a memory handler inside malloc(), which still uses it, and not
+       under __stdc_memsem, which such a handler may wait for. */
+    if(!mem_locked_by_me(ctx)) {
+        tc = NULL;
+        mem_lock(ctx);
+        ForeachNode(&ctx->tcaches, it) {
+            if(it->task == me) {
+                tc = it;
+                break;
+            }
         }
+        if(tc)
+            tc_drop(ctx, tc);
+        mem_unlock(ctx);
+        if(tc && GetTaskStorageSlot(__stdc_tcslot) == (IPTR)tc)
+            SetTaskStorageSlot(__stdc_tcslot, 0);
     }
+
+    ObtainSemaphore(&__stdc_memsem);
     if(--ctx->refcnt == 0) {
+        /* Slots of other tasks may still name these caches */
+        ForeachNode(&ctx->tcaches, it)
+            it->ctx = NULL;
         Remove((struct Node *)ctx);
         if(__stdc_memslot > 0 && GetTaskStorageSlot(__stdc_memslot) == (IPTR)ctx)
             SetTaskStorageSlot(__stdc_memslot, 0);
