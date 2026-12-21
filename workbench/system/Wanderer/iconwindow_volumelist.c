@@ -227,7 +227,7 @@ AROS_UFH3(
             DoMethod(self, MUIM_IconList_Update);
             DoMethod(self, MUIM_IconList_Sort);
         }
-        else if (data->iwcd_IconWindow)
+        else if ((options_changed) && (data->iwcd_IconWindow))
         {
             SET(data->iwcd_IconWindow, MUIA_IconWindow_Changed, TRUE);
         }

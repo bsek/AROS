@@ -1,5 +1,5 @@
 /*
-  Copyright  2004-2011, The AROS Development Team. All rights reserved.
+  Copyright  2004-2026, The AROS Development Team. All rights reserved.
 */
 
 #define ZCC_QUIET
@@ -124,10 +124,16 @@ AROS_UFH3(
 
             if (attrib_Prefs != (IPTR)-1)
             {
+                IPTR attrib_Old = attrib_Current;
+
                 if ((attrib_Current & ICONLIST_DISP_SHOWINFO) && !(attrib_Prefs & ICONLIST_DISP_SHOWINFO))
                     attrib_Current &= ~ICONLIST_DISP_SHOWINFO;
                 if (!(attrib_Current & ICONLIST_DISP_SHOWINFO) && (attrib_Prefs & ICONLIST_DISP_SHOWINFO))
                     attrib_Current |= ICONLIST_DISP_SHOWINFO;
+
+                /* Saving prefs re-read every open drawer, changed or not */
+                if (attrib_Current == attrib_Old)
+                    break;
 
                 options_changed = TRUE;
                 if (prefs_Processing)
