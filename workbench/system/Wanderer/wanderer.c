@@ -3798,6 +3798,7 @@ D(bug("[Wanderer] %s: got FS notification ('%s' @ 0x%p) userdata = 0x%p!\n", __f
                 nodeFSHandler = (struct Wanderer_FSHandler *)notifyMessage_UserData;
                 nodeFSHandler->HandleFSUpdate(nodeFSHandler->target, notifyMessage);
             }
+            ReplyMsg((struct Message *)notifyMessage);
             continue;
         }
 

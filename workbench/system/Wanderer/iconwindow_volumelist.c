@@ -1101,9 +1101,7 @@ IPTR IconWindowVolumeList__HandleFSUpdate(Object *target, struct NotifyMessage *
     struct IconEntry    *entry = NULL, *tmpEntry = NULL, *fsEntry = NULL;
     BOOL                changed = FALSE;
 
-//    D(
-        bug("[Wanderer:VolumeList]: %s(NotifyMessage @ %p -> '%s')\n", __func__, msg, msg->nm_NReq->nr_Name);
-//    )
+    D(bug("[Wanderer:VolumeList]: %s(NotifyMessage @ %p -> '%s')\n", __func__, msg, msg->nm_NReq->nr_Name));
 
     NEWLIST(&fsLeftOutList);
     
