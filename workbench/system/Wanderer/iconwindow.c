@@ -1,5 +1,5 @@
 /*
-  Copyright (C) 2004-2020, The AROS Development Team. All rights reserved.
+  Copyright (C) 2004-2026, The AROS Development Team. All rights reserved.
 */
 
 #define DEBUG 0
@@ -962,9 +962,6 @@ IPTR IconWindow__OM_SET(Class *CLASS, Object *self, struct opSet *message)
         case MUIA_IconWindow_Font:
             data->iwd_WindowFont = (struct TextFont  *)tag->ti_Data;
             D(bug("[Wanderer:IconWindow] %s: MUIA_IconWindow_Font [font @ 0x%p]\n", __PRETTY_FUNCTION__, data->iwd_WindowFont));
-
-            if (!data->iwd_WindowFont)
-                SetFont(_rp(self), data->iwd_WindowFont);
 
             if (data->iwd_IconListObj)
                 SET(data->iwd_IconListObj, MUIA_Font, data->iwd_WindowFont);

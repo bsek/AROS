@@ -1,5 +1,5 @@
 /*
-  Copyright  2004-2013, The AROS Development Team. All rights reserved.
+  Copyright  2004-2026, The AROS Development Team. All rights reserved.
 */
 #define MUIMASTER_YES_INLINE_STDARG
 
@@ -668,7 +668,7 @@ check_imagebuffer:
 
       if ((BackGround_YOffset = DoMethod(_IconWindows_PrefsObj, MUIM_WandererPrefs_ViewSettings_GetAttribute,
                                 BackGround_Attrib, MUIA_IconWindowExt_ImageBackFill_BGYOffset)) == -1)
-        this_BFI->bfi_Options.bfo_OffsetY = 0;
+        BackGround_YOffset = 0;
 
       if (this_BFI->bfi_Options.bfo_TileMode != BackGround_TileMode)
       {
