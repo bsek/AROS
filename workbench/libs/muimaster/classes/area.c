@@ -2358,16 +2358,20 @@ static IPTR Area__MUIM_Draw(struct IClass *cl, Object *obj,
     /* Background drawing */
     Area_Draw_handle_background(obj, data, msg->flags, zframe);
 
-    obj_font = _font(obj);
-    _font(obj) = zune_font_get(obj, MUIV_Font_Title);
-    SetFont(_rp(obj), _font(obj));
+    /* The title font only for a title */
+    if (data->mad_FrameTitle) {
+        obj_font = _font(obj);
+        _font(obj) = zune_font_get(obj, MUIV_Font_Title);
+        SetFont(_rp(obj), _font(obj));
+    }
 
     /* Frame and frametitle drawing */
     if (!(data->mad_Flags & MADF_FRAMEPHANTOM)) {
         Area_Draw_handle_frame(obj, data, zframe);
     }
 
-    _font(obj) = obj_font;
+    if (data->mad_FrameTitle)
+        _font(obj) = obj_font;
     SetFont(_rp(obj), _font(obj));
 
     /*    MUI_RemoveClipping(muiRenderInfo(obj), areaclip);*/
