@@ -5,7 +5,7 @@ use crate::*;
 // MUIC_Window: every class in the bindings (see gen-bindings.sh).
 pub mod class {
     use crate::*;
-    include!("classes.rs");
+    include!(concat!(env!("AROS_MUI_SYS_GENDIR"), "/classes.rs"));
 }
 
 // The short names from the C macros in libraries/mui.h.

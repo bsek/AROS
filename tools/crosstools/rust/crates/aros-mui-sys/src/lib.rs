@@ -1,7 +1,7 @@
 #![cfg(target_os = "aros")]
 #![allow(non_upper_case_globals, non_camel_case_types, non_snake_case, dead_code)]
 
-include!("bindings.rs");
+include!(concat!(env!("AROS_MUI_SYS_GENDIR"), "/bindings.rs"));
 
 mod macros;
 pub use macros::TagValue;
@@ -15,10 +15,11 @@ pub use exec::Wait;
 mod custom;
 pub use custom::*;
 
-const _: () = assert!(core::mem::size_of::<TagItem>() == 16);
+const _: () = assert!(core::mem::size_of::<TagItem>() == 2 * core::mem::size_of::<usize>());
 
 // Layout hooks write into these; the offsets are what the target compiler
-// gives for the STACKED fields.
+// gives for the STACKED fields on 64-bit targets.
+#[cfg(target_pointer_width = "64")]
 const _: () = {
     use core::mem::{offset_of, size_of};
     assert!(size_of::<MUI_LayoutMsg>() == 64);
