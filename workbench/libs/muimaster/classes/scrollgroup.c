@@ -411,7 +411,7 @@ AROS_UFH3(ULONG, Scrollgroup_Layout_Function,
                 {
                     cont_width -= vert_width;
                     virt_width =
-                        CLAMP(cont_width, virt_minwidth, virt_maxheight);
+                        CLAMP(cont_width, virt_minwidth, virt_maxwidth);
                     vbar = TRUE;
                 }
                 //kprintf("      2: %d x %d   hbar %d  vbar %d\n",
