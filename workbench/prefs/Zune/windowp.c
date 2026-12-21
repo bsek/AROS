@@ -160,7 +160,6 @@ static IPTR WindowP_New(struct IClass *cl, Object *obj, struct opSet *msg)
     data = INST_DATA(cl, obj);
     *data = d;
 
-    set(data->refresh_cycle, MUIA_Disabled, TRUE);
     //set(data->positions_cycle, MUIA_Disabled, TRUE);
 
     return (IPTR)obj;
@@ -202,6 +201,9 @@ static IPTR WindowP_ConfigToGadgets(struct IClass *cl, Object *obj,
                        MUICFG_Window_Spacing_Bottom));
 
 /* Cycles */
+    setcycle(data->refresh_cycle,
+             DoMethod(msg->configdata, MUIM_Configdata_GetULong,
+                      MUICFG_Window_Refresh));
     setcycle(data->redraw_cycle,
              DoMethod(msg->configdata, MUIM_Configdata_GetULong,
                       MUICFG_Window_Redraw));
@@ -256,6 +258,8 @@ static IPTR WindowP_GadgetsToConfig(struct IClass *cl, Object *obj,
              XGET(data->spacing_bottom_slider, MUIA_Numeric_Value));
 
 /* Cycles */
+    DoMethod(msg->configdata, MUIM_Configdata_SetULong, MUICFG_Window_Refresh,
+             XGET(data->refresh_cycle, MUIA_Cycle_Active));
     DoMethod(msg->configdata, MUIM_Configdata_SetULong, MUICFG_Window_Redraw,
              XGET(data->redraw_cycle, MUIA_Cycle_Active));
         DoMethod(msg->configdata, MUIM_Configdata_SetULong, MUICFG_Window_Positions,
