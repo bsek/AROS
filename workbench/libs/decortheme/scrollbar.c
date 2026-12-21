@@ -145,7 +145,7 @@ AROS_LH5(BOOL, DTDrawScrollbar,
     AROS_LHA(struct Rectangle *, track, A2),
     AROS_LHA(struct Rectangle *, knob, A3),
     AROS_LHA(ULONG, flags, D0),
-    struct Library *, DecorThemeBase, 15, Decortheme)
+    struct Library *, DecorThemeBase, 18, Decortheme)
 {
     AROS_LIBFUNC_INIT
 
