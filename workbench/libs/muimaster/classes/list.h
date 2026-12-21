@@ -251,6 +251,8 @@ struct MUIP_List_SelectChange
     (MUIB_List | 0x00000002)   /* ... LONG  PRIV */
 #define MUIA_List_ListArea         /* PRIV */ \
     (MUIB_List | 0x00000003)   /* ... Object *  PRIV */
+#define MUIA_List_CheckBars        /* PRIV */ \
+    (MUIB_List | 0x00000005)   /* .s. BOOL  PRIV: AutoBars' queued check */
 
 /* Structure of the List Position Test (MUIM_List_TestPos) */
 struct MUI_List_TestPos_Result

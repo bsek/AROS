@@ -31,6 +31,8 @@
     (MUIB_MUI | 0x0042b1b4)      /* V10 i.. BOOL    */
 #define MUIA_Listview_SelectChange \
     (MUIB_MUI | 0x0042178f)      /* V4  ..g BOOL    */
+#define MUIA_Listview_AutoBars \
+    (MUIB_Listview | 0x00000000) /* Zune: V1 i.. BOOL */
 
 enum
 {

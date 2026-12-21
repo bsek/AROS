@@ -1341,6 +1341,9 @@ struct MUI_ListData
     Object *vert;
     BOOL vert_connected;
     IPTR scroller_pos;
+    BOOL auto_bars;    /* MUIA_Listview_AutoBars */
+    BOOL bars_hidden;  /* the scroller hidden by it */
+    IPTR bars_queued;  /* the check pushed and not yet run, 0: none */
     BOOL read_only;
     IPTR multiselect;
     LONG drag_type;
@@ -2071,6 +2074,42 @@ static ULONG List_Function(struct Hook *hook, Object * obj, void **msg)
     return 0;
 }
 
+/*
+ * MUIA_Listview_AutoBars: the scroller shown only while the entries do not
+ * fit. The check is pushed to run once the list is laid out and filled (a
+ * Floattext breaks its lines in MUIM_Draw), and showing or hiding lays the
+ * window out again, which must not happen inside a layout. It settles: a
+ * wider list never has more lines, a narrower one never fewer.
+ */
+static void List_QueueBars(struct IClass *cl, Object *obj)
+{
+    struct MUI_ListData *data = INST_DATA(cl, obj);
+
+    if (!data->auto_bars || !data->vert || data->bars_queued
+        || !(_flags(obj) & MADF_SETUP))
+        return;
+
+    data->bars_queued = DoMethod(_app(obj), MUIM_Application_PushMethod,
+        (IPTR) obj, 3, MUIM_Set, MUIA_List_CheckBars, TRUE);
+}
+
+static void List_CheckBars(struct IClass *cl, Object *obj)
+{
+    struct MUI_ListData *data = INST_DATA(cl, obj);
+    BOOL hide;
+
+    data->bars_queued = 0;
+    if (!data->auto_bars || !data->vert || data->entries_visible < 0)
+        return;
+
+    hide = data->entries_num <= data->entries_visible;
+    if (hide != data->bars_hidden)
+    {
+        data->bars_hidden = hide;
+        set(data->vert, MUIA_ShowMe, !hide);
+    }
+}
+
 /* At entry to this function, data->area is always set, but data->vert may
  * or may not be set */
 /*
@@ -2368,6 +2407,10 @@ IPTR List__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
 
         case MUIA_Listview_ScrollerPos:
             data->scroller_pos = tag->ti_Data;
+            break;
+
+        case MUIA_Listview_AutoBars:
+            data->auto_bars = tag->ti_Data ? TRUE : FALSE;
             break;
 
         case MUIA_Listview_Input:
@@ -2720,6 +2763,7 @@ IPTR List__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
             if (data->confirm_entries_num == tag->ti_Data)
             {
                 data->entries_num = tag->ti_Data;
+                List_QueueBars(cl, obj);
                 if (!(data->flags & LIST_QUIET))
                 {
                     set(obj, MUIA_List_VertProp_Entries, data->entries_num);
@@ -2786,6 +2830,20 @@ IPTR List__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
         case MUIA_Listview_ScrollerPos: /* private set */
             data->scroller_pos = tag->ti_Data;
             List_HandleScrollerPos(cl, obj);
+            break;
+
+        case MUIA_Listview_AutoBars: /* private set */
+            data->auto_bars = tag->ti_Data ? TRUE : FALSE;
+            if (!data->auto_bars && data->bars_hidden && data->vert)
+            {
+                data->bars_hidden = FALSE;
+                set(data->vert, MUIA_ShowMe, TRUE);
+            }
+            List_QueueBars(cl, obj);
+            break;
+
+        case MUIA_List_CheckBars: /* private set */
+            List_CheckBars(cl, obj);
             break;
 
         case MUIA_Listview_Input: /* private set */
@@ -2974,6 +3032,11 @@ IPTR List__MUIM_Cleanup(struct IClass *cl, Object *obj,
     DoMethod(_win(obj), MUIM_Window_RemEventHandler, (IPTR) &data->ehn);
     data->mouse_click = 0;
 
+    if (data->bars_queued) /* it must not reach a list that may go */
+        DoMethod(_app(obj), MUIM_Application_UnpushMethod, (IPTR) obj,
+            data->bars_queued, 0);
+    data->bars_queued = 0;
+
     return DoSuperMethodA(cl, obj, (Msg) msg);
 }
 
@@ -3079,6 +3142,7 @@ IPTR List__MUIM_Layout(struct IClass *cl, Object *obj,
     /* So the notify happens */
     set(obj, MUIA_List_VertProp_Visible, data->entries_visible);
 
+    List_QueueBars(cl, obj);
     return rc;
 }
 

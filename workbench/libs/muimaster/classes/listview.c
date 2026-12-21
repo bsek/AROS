@@ -259,6 +259,27 @@
 *       the constructor tag for normal operation.
 *
 */
+/****** Listview.mui/MUIA_Listview_AutoBars ************
+*
+*   NAME
+*       MUIA_Listview_AutoBars
+*
+*   FUNCTION
+*       Show the vertical scroller only while the entries do not fit, as
+*       MUIA_Scrollgroup_AutoBars does for a Scrollgroup. Zune extension.
+*
+*   INPUTS
+*       Initialize; BOOL. Default FALSE: the scroller is always shown.
+*
+*   NOTES
+*       Has no effect with MUIV_Listview_ScrollerPos_None. The scroller is
+*       hidden or shown after the list has been laid out and filled (a
+*       Floattext breaks its lines when drawn), through
+*       MUIM_Application_PushMethod. It settles: hiding the scroller widens
+*       the list, which never gives a Floattext more lines, and showing it
+*       never gives fewer.
+*
+*/
 /****** Listview.mui/MUIA_Listview_SelectChange ************
 *
 *   NAME
@@ -336,6 +357,7 @@ IPTR Listview__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
             case MUIA_Listview_Input:
             case MUIA_Listview_MultiSelect:
             case MUIA_Listview_ScrollerPos:
+            case MUIA_Listview_AutoBars:
                 set(list, tag->ti_Tag, tag->ti_Data);
                 break;
         }
