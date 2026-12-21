@@ -756,6 +756,8 @@ const static struct def_ulval DefULValues[] = {
     {MUICFG_Interfaces_EnableARexx, TRUE},
     {MUICFG_BubbleHelp_FirstDelay, 30},
     {MUICFG_BubbleHelp_NextDelay, 10},
+    {MUICFG_Renderer_DoubleBuffer, FALSE},
+    {MUICFG_Renderer_Antialias, TRUE},
     {0, 0},
 };
 
@@ -1188,6 +1190,10 @@ IPTR Configdata__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
         GetConfigULong(obj, MUICFG_BubbleHelp_FirstDelay);
     data->prefs.bubblehelp_next_delay =
         GetConfigULong(obj, MUICFG_BubbleHelp_NextDelay);
+    data->prefs.renderer_double_buffer =
+        GetConfigULong(obj, MUICFG_Renderer_DoubleBuffer);
+    data->prefs.renderer_antialias =
+        GetConfigULong(obj, MUICFG_Renderer_Antialias);
 
     /*---------- window stuff ----------*/
 

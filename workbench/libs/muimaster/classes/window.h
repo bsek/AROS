@@ -356,6 +356,8 @@ struct dt_frame_image;
 
 #define MRI_RARRAY_SIZE 20
 
+struct RenderContext;
+
 struct MUI_RenderInfo
 {
     Object *mri_WindowObject;   /* accessable in-between
@@ -409,6 +411,14 @@ struct MUI_RenderInfo
     struct BitMap *mri_BufferBM;
 
     struct dt_frame_image *mri_FrameImage[16];
+
+    /* zunegfx, between MUIM_Show/MUIM_Hide; NULL without it */
+    struct RenderContext *mri_Zgfx;
+    struct RastPort *mri_ZgfxRP;    /* what mri_Zgfx draws to */
+
+    /* Double buffering: the buffer's layers and zunegfx context */
+    struct Layer_Info *mri_BufferLI;
+    struct RenderContext *mri_ZgfxBuffer;
 };
 
 #define MUIMRI_RECTFILL (1<<0)
@@ -416,6 +426,9 @@ struct MUI_RenderInfo
 #define MUIMRI_THINFRAMES (1<<2)
 #define MUIMRI_REFRESHMODE (1<<3)
 #define MUIMRI_GHOSTED (1U<<31) /* Zune internal, not a MUI flag */
+#define MUIMRI_ANTIALIAS (1U<<30) /* Zune internal: prefs want AA */
+#define MUIMRI_CHILDCLIP (1U<<29) /* Zune internal: a group draws its
+                                     children, their clipping in place */
 
 /**************************************************************************
  MUI_EventHandlerNode as used by

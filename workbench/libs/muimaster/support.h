@@ -73,4 +73,17 @@ WORD SubtractRectFromRect(struct Rectangle *a, struct Rectangle *b,
     struct Rectangle *destrectarray);
 ULONG IsObjectVisible(Object * child, struct Library *MUIMasterBase);
 
+/* zunegfx.library, opened on first use */
+BOOL zune_gfx_open(void);
+
+/* The zunegfx context for _rp(obj), the window's or its buffer's; NULL
+ * for any other RastPort. Valid between MUIM_Show and MUIM_Hide. */
+#define _zgfx(obj) \
+    (_rp(obj) == muiRenderInfo(obj)->mri_ZgfxRP ? muiRenderInfo(obj)->mri_Zgfx : \
+     _rp(obj) == &muiRenderInfo(obj)->mri_BufferRP ? \
+        muiRenderInfo(obj)->mri_ZgfxBuffer : NULL)
+/* ZUNE_SHAPE_ANTIALIAS when the prefs ask for it, else 0 */
+#define _zgfx_aa(obj) \
+    ((muiRenderInfo(obj)->mri_Flags & MUIMRI_ANTIALIAS) ? ZUNE_SHAPE_ANTIALIAS : 0)
+
 #endif /* _MUIMASTER_SUPPORT_H */

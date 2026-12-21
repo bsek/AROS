@@ -11,7 +11,9 @@
 
 #include <clib/alib_protos.h>
 
+#include <proto/zunegfx.h>
 #include "muimaster_intern.h"
+#include "support.h"
 
 #include <aros/symbolsets.h>
 
@@ -21,6 +23,7 @@
 
 struct Library *MUIMasterBase;
 struct Library *MUIScreenBase;
+struct Library *ZuneGfxBase;
 
 static struct TextAttr topaz8Attr =
     { "topaz.font", 8, FS_NORMAL, FPF_ROMFONT, };
@@ -91,12 +94,30 @@ static int MUIMasterInit(LIBBASETYPEPTR lh)
     return TRUE;
 }
 
+/* Not at init: it is a disk library and pulls in gl.library */
+BOOL zune_gfx_open(void)
+{
+    static BOOL tried;
+
+    ObtainSemaphore(&MUIMB(MUIMasterBase)->ZuneSemaphore);
+    if (!ZuneGfxBase && !tried)
+    {
+        tried = TRUE;
+        ZuneGfxBase = OpenLibrary(ZUNEGFX_NAME, ZUNEGFX_VERSION);
+    }
+    ReleaseSemaphore(&MUIMB(MUIMasterBase)->ZuneSemaphore);
+    return ZuneGfxBase != NULL;
+}
+
 static int MUIMasterExpunge(LIBBASETYPEPTR lh)
 {
     MUIMasterBase = (struct Library *)lh;
 
     if (MUIScreenBase)
         CloseLibrary(MUIScreenBase);
+
+    if (ZuneGfxBase)
+        CloseLibrary(ZuneGfxBase);
 
     if (MUIMB(lh)->defaultPens != NULL)
         FreeMem(MUIMB(lh)->defaultPens, sizeof(struct MUI_PenSpec) * MPEN_COUNT);

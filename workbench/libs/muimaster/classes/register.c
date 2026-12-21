@@ -13,6 +13,7 @@
 #include <proto/utility.h>
 #include <proto/graphics.h>
 #include <proto/muimaster.h>
+#include <proto/zunegfx.h>
 
 #include "mui.h"
 #include "muimaster_intern.h"
@@ -159,6 +160,7 @@ extern struct Library *MUIMasterBase;
 
 #define INTERTAB 4
 #define TEXTSPACING 4
+#define TEXTINDENT 2    /* more room left of the title */
 #define REGISTERTAB_EXTRA_HEIGHT 7
 #define REGISTER_FRAMEX 7
 #define REGISTER_FRAMEBOTTOM 5
@@ -193,6 +195,43 @@ struct Register_DATA
     WORD columns;               /* Number of register columns */
     WORD rows;                  /* Number of register rows */
 };
+
+/* With zunegfx the tabs get round corners */
+#define TAB_RADIUS 4
+
+static ULONG pen_argb(Object *obj, LONG pen)
+{
+    ULONG rgb[3];
+
+    GetRGB32(_screen(obj)->ViewPort.ColorMap, pen, 1, rgb);
+    return ZUNE_COLOR_RGB24(rgb[0] >> 24, rgb[1] >> 24, rgb[2] >> 24);
+}
+
+/* A tab's edge: a rounded rectangle cut off at the bottom, lit on the top
+ * and left, fading to shaded over the right corner */
+static void register_tab_edges(Object *obj, struct RenderContext *rctx,
+    WORD left, WORD top, WORD right, WORD bottom)
+{
+    WORD w = right - left + 1, h = bottom - top + 1;
+    struct ZuneRect shape = { left, top, w, h + TAB_RADIUS };
+    struct ZuneRect clip = { left, top, w, h };
+    ULONG shine = pen_argb(obj, _pens(obj)[MPEN_SHINE]);
+    ULONG shadow = pen_argb(obj, _pens(obj)[MPEN_SHADOW]);
+    /* Dark from half way into the right corner */
+    struct ZuneGradientStop stops[4] = {
+        { 0.0f, shine },
+        { (float)(w - TAB_RADIUS) / w, shine },
+        { (w - TAB_RADIUS / 2.0f) / w, shadow },
+        { 1.0f, shadow } };
+    struct ZuneBrush edge = { ZUNE_BRUSH_TYPE_LINEAR_GRADIENT };
+
+    edge.data.linear.end.x = w;
+    edge.data.linear.stops = stops;
+    edge.data.linear.stop_count = 4;
+    ZuneDrawRect(rctx, &shape, ZUNE_STYLE(
+        .stroke = &edge, .stroke_width = 1, .corner_radius = TAB_RADIUS,
+        .clip = &clip, .flags = _zgfx_aa(obj)));
+}
 
 
 /**************************************************************************
@@ -278,6 +317,9 @@ static void RenderRegisterTabItem(struct IClass *cl, Object *obj,
     WORD item_bar_width;
     WORD item_bg_height;
     WORD fitwidth;
+    struct RenderContext *rctx = _zgfx(obj);
+    /* the fill's rows 1-3 left inside the corners */
+    WORD in1 = rctx ? 2 : 4, in2 = rctx ? 1 : 2;
 
     if ((item < 0) || (item >= data->numitems))
         return;
@@ -296,12 +338,12 @@ static void RenderRegisterTabItem(struct IClass *cl, Object *obj,
         DoMethod(obj, MUIM_DrawBackground, left_item_bar_x,
             top_item_bar_y + 4, item_bar_width, item_bg_height - 4,
             left_item_bar_x, top_item_bar_y + 4, 0);
-        DoMethod(obj, MUIM_DrawBackground, left_item_bar_x + 2,
-            top_item_bar_y + 2, item_bar_width - (2 * 2), 2,
-            left_item_bar_x + 2, top_item_bar_y + 2, 0);
-        DoMethod(obj, MUIM_DrawBackground, left_item_bar_x + 4,
-            top_item_bar_y + 1, item_bar_width - (2 * 4), 1,
-            left_item_bar_x + 4, top_item_bar_y + 1, 0);
+        DoMethod(obj, MUIM_DrawBackground, left_item_bar_x + in2,
+            top_item_bar_y + 2, item_bar_width - (2 * in2), 2,
+            left_item_bar_x + in2, top_item_bar_y + 2, 0);
+        DoMethod(obj, MUIM_DrawBackground, left_item_bar_x + in1,
+            top_item_bar_y + 1, item_bar_width - (2 * in1), 1,
+            left_item_bar_x + in1, top_item_bar_y + 1, 0);
     }
     else
     {
@@ -314,12 +356,17 @@ static void RenderRegisterTabItem(struct IClass *cl, Object *obj,
         SetAPen(_rp(obj), _pens(obj)[MPEN_BACKGROUND]);
         RectFill(_rp(obj), left_item_bar_x, top_item_bar_y + 4,
             right_item_bar_x, bottom_item_bar_y);
-        RectFill(_rp(obj), left_item_bar_x + 2, top_item_bar_y + 2,
-            right_item_bar_x - 2, top_item_bar_y + 3);
-        RectFill(_rp(obj), left_item_bar_x + 4, top_item_bar_y + 1,
-            right_item_bar_x - 4, top_item_bar_y + 1);
+        RectFill(_rp(obj), left_item_bar_x + in2, top_item_bar_y + 2,
+            right_item_bar_x - in2, top_item_bar_y + 3);
+        RectFill(_rp(obj), left_item_bar_x + in1, top_item_bar_y + 1,
+            right_item_bar_x - in1, top_item_bar_y + 1);
     }
 
+    if (rctx)
+        register_tab_edges(obj, rctx, left_item_bar_x,
+            top_item_bar_y, right_item_bar_x, bottom_item_bar_y);
+    else
+    {
     /* top horiz bar */
     SetAPen(_rp(obj), _pens(obj)[MPEN_SHINE]);
     RectFill(_rp(obj), left_item_bar_x + 4, top_item_bar_y,
@@ -339,6 +386,7 @@ static void RenderRegisterTabItem(struct IClass *cl, Object *obj,
     WritePixel(_rp(obj), left_item_bar_x + 2, top_item_bar_y + 3);
     WritePixel(_rp(obj), left_item_bar_x, top_item_bar_y + 3);
     WritePixel(_rp(obj), left_item_bar_x + 1, top_item_bar_y + 4);
+    }
 
     if (data->active == item)
     {
@@ -352,6 +400,8 @@ static void RenderRegisterTabItem(struct IClass *cl, Object *obj,
             left_item_bar_x - 1, bottom_item_bar_y + 2, 0);
 
     }
+    if (!rctx)
+    {
     /* right vert bar */
     SetAPen(_rp(obj), _pens(obj)[MPEN_SHADOW]);
     WritePixel(_rp(obj), right_item_bar_x - 1, top_item_bar_y + 2);
@@ -363,10 +413,11 @@ static void RenderRegisterTabItem(struct IClass *cl, Object *obj,
     WritePixel(_rp(obj), right_item_bar_x, top_item_bar_y + 3);
     SetAPen(_rp(obj), _pens(obj)[MPEN_BACKGROUND]);
     WritePixel(_rp(obj), right_item_bar_x - 3, top_item_bar_y + 1);
+    }
 
     /* text */
-    fitwidth = item_bar_width - TEXTSPACING;
-    x = left_item_bar_x + TEXTSPACING / 2;
+    fitwidth = item_bar_width - TEXTSPACING - TEXTINDENT;
+    x = left_item_bar_x + TEXTSPACING / 2 + TEXTINDENT;
     APTR clip = MUI_AddClipping(muiRenderInfo(obj), x, top_item_bar_y,
         fitwidth, bottom_item_bar_y - top_item_bar_y + 1);
 
@@ -697,7 +748,7 @@ IPTR Register__MUIM_Setup(struct IClass *cl, Object *obj,
         {
             textpixmax = MAX(data->items[i].ztext->width, textpixmax);
         }
-        data->def_width += (textpixmax + TEXTSPACING + 1) * data->numitems;
+        data->def_width += (textpixmax + TEXTSPACING + TEXTINDENT + 1) * data->numitems;
         data->def_width = MAX(data->min_width, data->def_width);
     }
 

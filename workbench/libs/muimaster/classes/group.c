@@ -2069,6 +2069,7 @@ IPTR Group__MUIM_Draw(struct IClass *cl, Object *obj,
     int page;
     struct Region *region = NULL;
     APTR clip = (APTR) - 1;
+    ULONG childclip;
 
     if (data->flags & GROUP_CHANGING)
         return FALSE;
@@ -2149,8 +2150,13 @@ IPTR Group__MUIM_Draw(struct IClass *cl, Object *obj,
              ** ScrollRasterBF(_rp(obj), diff_virt_offx, diff_virt_offy, _mleft(obj), _mtop(obj), _mright(obj),_mbottom(obj));
              */
 
-            ScrollWindowRaster(_window(obj), diff_virt_offx, diff_virt_offy,
-                left, top, right, bottom);
+            /* The buffer holds what the window shows; scroll that */
+            if (_rp(obj) == &muiRenderInfo(obj)->mri_BufferRP)
+                ScrollRasterBF(_rp(obj), diff_virt_offx, diff_virt_offy,
+                    left, top, right, bottom);
+            else
+                ScrollWindowRaster(_window(obj), diff_virt_offx,
+                    diff_virt_offy, left, top, right, bottom);
 
             if ((region = NewRegion()))
             {
@@ -2247,6 +2253,8 @@ IPTR Group__MUIM_Draw(struct IClass *cl, Object *obj,
         clip = MUI_AddClipRegion(muiRenderInfo(obj), region);
 
     group_rect = muiRenderInfo(obj)->mri_ClipRect;
+    childclip = muiRenderInfo(obj)->mri_Flags & MUIMRI_CHILDCLIP;
+    muiRenderInfo(obj)->mri_Flags |= MUIMRI_CHILDCLIP;
     page = -1;
     get(data->family, MUIA_Family_List, &(ChildList));
     cstate = ChildList->mlh_Head;
@@ -2277,6 +2285,8 @@ IPTR Group__MUIM_Draw(struct IClass *cl, Object *obj,
         MUI_Redraw(child, MADF_DRAWOBJECT);
         muiRenderInfo(obj)->mri_ClipRect = group_rect;
     }
+    if (!childclip)
+        muiRenderInfo(obj)->mri_Flags &= ~MUIMRI_CHILDCLIP;
 
     if (data->flags & GROUP_VIRTUAL && region && clip != (APTR) - 1)
     {

@@ -173,6 +173,8 @@
 #define MUICFG_Interfaces_EnableARexx   0x705
 #define MUICFG_BubbleHelp_FirstDelay    0x706
 #define MUICFG_BubbleHelp_NextDelay     0x707
+#define MUICFG_Renderer_DoubleBuffer    0x708
+#define MUICFG_Renderer_Antialias       0x709
 
 #define MUIM_Configdata_LoadPubScreens  (MUIB_Configdata | 0x00000028)
 #define MUIM_Configdata_GetPubScrnDesc  (MUIB_Configdata | 0x00000029)

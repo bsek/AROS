@@ -122,6 +122,8 @@ struct ZunePrefsNew
     BOOL     interfaces_enable_arexx;
     WORD     bubblehelp_first_delay;
     WORD     bubblehelp_next_delay;
+    BOOL     renderer_double_buffer;
+    BOOL     renderer_antialias;
     
     /* Groups */
     GroupTitlePosition group_title_position;

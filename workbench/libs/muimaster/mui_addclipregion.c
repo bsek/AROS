@@ -60,7 +60,9 @@
 {
     AROS_LIBFUNC_INIT
 
-    struct Window *w = mri->mri_Window;
+    /* Into the buffer: its own layer, without refresh */
+    struct Window *w = mri->mri_RastPort == &mri->mri_BufferRP
+        ? NULL : mri->mri_Window;
     struct Layer  *l;
     APTR result;
 

@@ -28,6 +28,7 @@
 #include <proto/gadtools.h>
 #include <proto/muimaster.h>
 #include <proto/workbench.h>
+#include <proto/zunegfx.h>
 
 #define MUI_OBSOLETE            /* for the obsolete menu stuff */
 
@@ -1530,6 +1531,11 @@ static BOOL SetupRenderInfo(Object *obj, struct MUI_WindowData *data,
         mri->mri_Flags |= MUIMRI_TRUECOLOR;
     }
 
+    if (muiGlobalInfo(obj)->mgi_Prefs->renderer_antialias)
+        mri->mri_Flags |= MUIMRI_ANTIALIAS;
+    else
+        mri->mri_Flags &= ~MUIMRI_ANTIALIAS;
+
     InitRenderInfoPens(mri, data);
 
     for (i = 0; i < -MUIV_Font_NegCount; i++)
@@ -1713,28 +1719,33 @@ static void CleanupRenderInfo(Object *obj, struct MUI_WindowData *data,
     mri->mri_Screen = NULL;
 }
 
-/* Select the buffer RastPort when a buffer bitmap exists, otherwise the
- * live native window RastPort. Requires a native window and prepared render
- * info. Store a borrowed drawing-port pointer valid until hide; return no
- * status.
+/* Select the live native window RastPort; MUI_Redraw switches to the
+ * buffer while it draws. Requires a native window and prepared render
+ * info. Store a borrowed drawing-port pointer valid until hide, and create
+ * the window's zunegfx context when the library is there; return no status.
  */
 static void ShowRenderInfo(struct MUI_RenderInfo *mri)
 {
-    if (mri->mri_BufferBM)
+    mri->mri_RastPort = mri->mri_Window->RPort;
+
+    if (zune_gfx_open())
     {
-        mri->mri_RastPort = &mri->mri_BufferRP;
-    }
-    else
-    {
-        mri->mri_RastPort = mri->mri_Window->RPort;
+        mri->mri_Zgfx = ZuneCreateRenderContextForWindow(mri->mri_Window,
+            mri->mri_Colormap, BACKEND_CYBERGFX);
+        mri->mri_ZgfxRP = mri->mri_Zgfx ? mri->mri_Window->RPort : NULL;
     }
 }
 
-/* Clear the borrowed drawing-port pointer after drawing has stopped. Does
- * not free the native RastPort or buffer and returns no status.
+/* Destroy the zunegfx context and clear the borrowed drawing-port pointer
+ * after drawing has stopped. Does not free the native RastPort or buffer
+ * and returns no status.
  */
 static void HideRenderInfo(struct MUI_RenderInfo *mri)
 {
+    if (mri->mri_Zgfx)
+        ZuneDestroyRenderContext(mri->mri_Zgfx);
+    mri->mri_Zgfx = NULL;
+    mri->mri_ZgfxRP = NULL;
     mri->mri_RastPort = NULL;
 }
 
@@ -1812,6 +1823,8 @@ static void CalcAltDimensions(Object *obj, struct MUI_WindowData *data,
  * registration is not removed and Sleep count is not reset.
  */
 static void UndisplayWindow(Object *obj, struct MUI_WindowData *data);
+static void InstallBackbuffer(Object *obj, struct MUI_WindowData *data);
+static void DeinstallBackbuffer(struct MUI_WindowData *data);
 /* Search a stable ObjNode list for pointer equality with a live object;
  * NULL object returns NULL. Return the borrowed node or NULL without
  * changing links or ownership.
@@ -2936,6 +2949,13 @@ BOOL HandleWindowEvent(Object *oWin, struct MUI_WindowData *data,
             data->wd_Width = iWin->GZZWidth;
             data->wd_Height = iWin->GZZHeight;
             DoHideMethod(data->wd_RootObject);
+
+            /* A buffer of the new size */
+            if (data->wd_RenderInfo.mri_BufferBM)
+            {
+                DeinstallBackbuffer(data);
+                InstallBackbuffer(oWin, data);
+            }
 
             data->wd_Flags |= MUIWF_RESIZING;
             RefreshWindow(oWin, data);
@@ -5030,47 +5050,73 @@ static void WindowMinMax(Object *obj, struct MUI_WindowData *data)
 }
 
 
-/* Initialize a buffer RastPort and assign its bitmap only if a buffer
- * bitmap already exists. Bitmap allocation code is disabled. Borrow
- * instance state and return no status; this helper does not currently
- * enable buffering by itself.
+/* With double buffering in the prefs, allocate a buffer the window's size
+ * with a layer of its own, for clipping, and a zunegfx context for it.
+ * MUI_Redraw draws into it. Without memory the window is drawn directly.
  */
-static void InstallBackbuffer(struct IClass *cl, Object *obj)
+static void InstallBackbuffer(Object *obj, struct MUI_WindowData *data)
 {
-    struct MUI_WindowData *data = INST_DATA(cl, obj);
-#if 0
-    struct Window *win = data->wd_RenderInfo.mri_Window;
+    struct MUI_RenderInfo *mri = &data->wd_RenderInfo;
+    struct Window *win = mri->mri_Window;
+    struct Layer *l = NULL;
 
-    data->wd_RenderInfo.mri_BufferBM =
-        AllocBitMap(win->Width, win->Height, win->RPort->BitMap->Depth,
-        0, win->RPort->BitMap);
-#endif
-    if (data->wd_RenderInfo.mri_BufferBM)
+    if (!muiGlobalInfo(obj)->mgi_Prefs->renderer_double_buffer)
+        return;
+
+    mri->mri_BufferBM = AllocBitMap(win->Width, win->Height,
+        GetBitMapAttr(win->RPort->BitMap, BMA_DEPTH), BMF_MINPLANES,
+        win->RPort->BitMap);
+    if (mri->mri_BufferBM && (mri->mri_BufferLI = NewLayerInfo()))
     {
-/*        D(bug("install_backbuffer : allocated bitmap %dx%dx%d " */
-/*            "with friend %p\n", */
-/*            win->Width, win->Height, win->RPort->BitMap->Depth, */
-/*            win->RPort->BitMap)); */
-        InitRastPort(&data->wd_RenderInfo.mri_BufferRP);
-        data->wd_RenderInfo.mri_BufferRP.BitMap =
-            data->wd_RenderInfo.mri_BufferBM;
+        InstallLayerInfoHook(mri->mri_BufferLI, LAYERS_NOBACKFILL);
+        l = CreateUpfrontLayer(mri->mri_BufferLI, mri->mri_BufferBM, 0, 0,
+            win->Width - 1, win->Height - 1, LAYERSIMPLE, NULL);
+    }
+    if (!l)
+    {
+        if (mri->mri_BufferLI)
+            DisposeLayerInfo(mri->mri_BufferLI);
+        FreeBitMap(mri->mri_BufferBM);
+        mri->mri_BufferLI = NULL;
+        mri->mri_BufferBM = NULL;
+        return;
+    }
+
+    InitRastPort(&mri->mri_BufferRP);
+    mri->mri_BufferRP.BitMap = mri->mri_BufferBM;
+    mri->mri_BufferRP.Layer = l;
+
+    if (zune_gfx_open())
+    {
+        struct TagItem tags[] =
+        {
+            { ZUNE_RenderContext_RastPort, (IPTR)&mri->mri_BufferRP },
+            { ZUNE_RenderContext_ColorMap, (IPTR)mri->mri_Colormap  },
+            { ZUNE_RenderContext_Backend,  BACKEND_CYBERGFX         },
+            { TAG_DONE                                              }
+        };
+        mri->mri_ZgfxBuffer = ZuneCreateRenderContextA(tags);
     }
 }
 
-/* If an owned buffer bitmap exists, deinitialize its RastPort, free the
- * bitmap and clear its pointer. Call only after drawing has stopped. No
- * result or new ownership is produced.
- */
-static void DeinstallBackbuffer(struct IClass *cl, Object *obj)
+/* Free the buffer, its layer and context. Call only after drawing has
+ * stopped. */
+static void DeinstallBackbuffer(struct MUI_WindowData *data)
 {
-    struct MUI_WindowData *data = INST_DATA(cl, obj);
+    struct MUI_RenderInfo *mri = &data->wd_RenderInfo;
 
-    if (data->wd_RenderInfo.mri_BufferBM)
-    {
-        DeinitRastPort(&data->wd_RenderInfo.mri_BufferRP);
-        FreeBitMap(data->wd_RenderInfo.mri_BufferBM);
-        data->wd_RenderInfo.mri_BufferBM = NULL;
-    }
+    if (!mri->mri_BufferBM)
+        return;
+
+    if (mri->mri_ZgfxBuffer)
+        ZuneDestroyRenderContext(mri->mri_ZgfxBuffer);
+    mri->mri_ZgfxBuffer = NULL;
+    DeleteLayer(0, mri->mri_BufferRP.Layer);
+    DisposeLayerInfo(mri->mri_BufferLI);
+    mri->mri_BufferLI = NULL;
+    DeinitRastPort(&mri->mri_BufferRP);
+    FreeBitMap(mri->mri_BufferBM);
+    mri->mri_BufferBM = NULL;
 }
 
 /*
@@ -5146,7 +5192,7 @@ static ULONG WindowOpen(struct IClass *cl, Object *obj)
         return FALSE;
     }
 
-    InstallBackbuffer(cl, obj);
+    InstallBackbuffer(obj, data);
 
     data->wd_Flags |= MUIWF_OPENED;
 
@@ -5214,7 +5260,7 @@ static ULONG WindowClose(struct IClass *cl, Object *obj)
     DoHideMethod(data->wd_RootObject);
     zune_imspec_hide(data->wd_Background);
 
-    DeinstallBackbuffer(cl, obj);
+    DeinstallBackbuffer(data);
 
     HideRenderInfo(&data->wd_RenderInfo);
 

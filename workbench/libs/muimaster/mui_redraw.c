@@ -11,12 +11,25 @@
 #include <proto/intuition.h>
 #include <proto/muimaster.h>
 #include <proto/cybergraphics.h>
+#include <proto/layers.h>
 
 #include "muimaster_intern.h"
 #include "mui.h"
 #include "support.h"
 
 #include "debug.h"
+
+/* The part of an object's box inside the buffer; FALSE when none is */
+static BOOL buffer_box(Object *obj, struct Rectangle *r)
+{
+    struct Layer *l = muiRenderInfo(obj)->mri_BufferRP.Layer;
+
+    r->MinX = MAX(_left(obj), 0);
+    r->MinY = MAX(_top(obj), 0);
+    r->MaxX = MIN(_right(obj), l->bounds.MaxX - l->bounds.MinX);
+    r->MaxY = MIN(_bottom(obj), l->bounds.MaxY - l->bounds.MinY);
+    return r->MinX <= r->MaxX && r->MinY <= r->MaxY;
+}
 
 /*****************************************************************************
 
@@ -63,14 +76,34 @@
 {
     AROS_LIBFUNC_INIT
 
+    struct MUI_RenderInfo *mri = muiRenderInfo(obj);
     APTR clip = (APTR)-1;
     IPTR disabled = 0;
     ULONG ghosted;
     BOOL ghost = FALSE;
+    BOOL buffered = FALSE;
+    struct Rectangle box;
 
     if (!(_flags(obj) & MADF_CANDRAW)) return;
 
-    if (_flags(obj) & MADF_INVIRTUALGROUP)
+    /* Double buffering: drawn over a copy of what the window shows and
+       put back at once. A redraw inside one is already in the buffer. */
+    if (mri->mri_BufferBM && mri->mri_Window
+        && mri->mri_RastPort == mri->mri_Window->RPort
+        && buffer_box(obj, &box))
+    {
+        ClipBlit(mri->mri_RastPort, box.MinX, box.MinY, &mri->mri_BufferRP,
+            box.MinX, box.MinY, box.MaxX - box.MinX + 1,
+            box.MaxY - box.MinY + 1, 0xc0);
+        InstallClipRegion(mri->mri_BufferRP.Layer,
+            mri->mri_rCount ? mri->mri_rArray[mri->mri_rCount - 1] : NULL);
+        mri->mri_RastPort = &mri->mri_BufferRP;
+        buffered = TRUE;
+    }
+
+    /* Drawn by its group, which has clipped for it */
+    if ((_flags(obj) & MADF_INVIRTUALGROUP)
+        && !(mri->mri_Flags & MUIMRI_CHILDCLIP))
     {
         Object *wnd = NULL;
         Object *parent;
@@ -121,7 +154,7 @@
         
         clip_rect = &muiRenderInfo(obj)->mri_ClipRect;
 
-            if (muiRenderInfo(obj)->mri_Window)
+            if (muiRenderInfo(obj)->mri_Window && !buffered)
         {
             l = muiRenderInfo(obj)->mri_Window->WLayer;
         }
@@ -151,7 +184,8 @@
        unless it is redrawn on its own. The pattern is blended, so what
        gets it is drawn as a whole */
     ghosted = muiRenderInfo(obj)->mri_Flags & MUIMRI_GHOSTED;
-    if (!ghosted && XGET(obj, MUIA_Disabled))
+    disabled = muiAreaData(obj)->mad_DisableCount != 0;
+    if (!ghosted && disabled)
     {
         ghost = TRUE;
         flags = (flags & ~MADF_DRAWUPDATE) | MADF_DRAWOBJECT;
@@ -165,7 +199,7 @@
     if (!ghosted)
         muiRenderInfo(obj)->mri_Flags &= ~MUIMRI_GHOSTED;
 
-    if (get(obj, MUIA_Disabled, &disabled))
+    if (ghost)
     {
 #if 0
         /*
@@ -258,18 +292,20 @@
         }
     } /* if (object is disabled) */
 
-    /* copy buffer to window */
-    if (muiRenderInfo(obj)->mri_BufferBM)
-    {
-        ClipBlit(&muiRenderInfo(obj)->mri_BufferRP, _left(obj), _top(obj),
-                 muiRenderInfo(obj)->mri_Window->RPort, _left(obj), _top(obj),
-                 _width(obj), _height(obj), 0xc0);
-    }
-
     if (clip != (APTR)-1)
     {
         /* This call actually also frees the region */
         MUI_RemoveClipRegion(muiRenderInfo(obj), clip);
+    }
+
+    /* copy buffer to window */
+    if (buffered)
+    {
+        InstallClipRegion(mri->mri_BufferRP.Layer, NULL);
+        mri->mri_RastPort = mri->mri_Window->RPort;
+        BltBitMapRastPort(mri->mri_BufferBM, box.MinX, box.MinY,
+            mri->mri_RastPort, box.MinX, box.MinY, box.MaxX - box.MinX + 1,
+            box.MaxY - box.MinY + 1, 0xc0);
     }
 
     AROS_LIBFUNC_EXIT

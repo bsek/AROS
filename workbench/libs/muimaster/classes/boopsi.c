@@ -787,8 +787,14 @@ IPTR Boopsi__MUIM_Draw(struct IClass *cl, Object *obj,
     if (!(msg->flags & (MADF_DRAWOBJECT | MADF_DRAWUPDATE)))
         return 1;
     if (data->boopsi_object)
+    {
         RefreshGList((struct Gadget *)data->boopsi_object, _window(obj),
             NULL, 1);
+        /* Intuition drew it in the window; the buffer is put back over it */
+        if (_rp(obj) == &muiRenderInfo(obj)->mri_BufferRP)
+            ClipBlit(_window(obj)->RPort, _mleft(obj), _mtop(obj), _rp(obj),
+                _mleft(obj), _mtop(obj), _mwidth(obj), _mheight(obj), 0xc0);
+    }
     return 1;
 }
 
