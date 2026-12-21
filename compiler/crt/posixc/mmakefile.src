@@ -4,6 +4,7 @@ include $(SRCDIR)/config/aros.cfg
 #MM compiler-posixc : includes linklibs kernel-entropy-includes workbench-libs-fd-includes
 
 POSIXC := \
+    __dirdesc \
     __dos64 \
     _exit \
     __exec \

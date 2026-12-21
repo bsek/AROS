@@ -96,6 +96,9 @@
     dir->fd = fd;
     dir->pos = 0;
     dir->ent.d_name[NAME_MAX] = '\0';
+    dir->eac = NULL;
+    dir->ead = NULL;
+    dir->more = TRUE;
 
     D(bug("[posixc] %s(%d) = %p\n", __func__, fd, dir));
     return dir;

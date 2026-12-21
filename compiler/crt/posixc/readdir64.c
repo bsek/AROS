@@ -101,63 +101,53 @@
     }
     else
     {
-        struct FileInfoBlock *fib = (struct FileInfoBlock *)dir->priv;
+        struct ExAllData *ead;
+        CONST_STRPTR name;
 
-        if (!ExNext(desc->fcb->handle, fib))
+        /* doupath supplies "." and "..": skip the handler's own */
+        do
         {
-            dir->pos--;
-            if (IoErr() != ERROR_NO_MORE_ENTRIES)
+            ead = __dir_next(dir, desc->fcb->handle);
+            if (!ead)
             {
-                errno = __stdc_ioerr2errno(IoErr());
-                D(bug(") errno=%d\n", (int)errno));
-            }
-            D(else
-                bug("NO_MORE_ENTRIES)\n"));
-            return NULL;
-        }
-
-        CONST_STRPTR name = fib->fib_FileName;
-        while (TRUE)
-        {
-
-            if (PosixCBase->doupath && name[0] == '.')
-            {
-                if (name[1] == '.')
+                dir->pos--;
+                if (IoErr() != ERROR_NO_MORE_ENTRIES)
                 {
-                    if (name[2] == '\0')
-                        continue;
+                    errno = __stdc_ioerr2errno(IoErr());
+                    D(bug(") errno=%d\n", (int)errno));
                 }
-                else
-                if (name[1] == '\0')
-                    continue;
+                D(else
+                    bug("NO_MORE_ENTRIES)\n"));
+                return NULL;
             }
-          
-            strncpy(dir->ent64.d_name, name, max);
-            dir->ent64.d_reclen = strlen(name);
+            name = ead->ed_Name;
+        }
+        while (PosixCBase->doupath && name[0] == '.' &&
+               (name[1] == '\0' || (name[1] == '.' && name[2] == '\0')));
 
-            switch (fib->fib_DirEntryType)
-            {
-            case ST_FILE:
-              dir->ent64.d_type = DT_REG;
-              break;
-            case ST_ROOT:
-            case ST_USERDIR:
-              dir->ent64.d_type = DT_DIR;
-              break;
-            case ST_SOFTLINK:
-            case ST_LINKFILE:
-            case ST_LINKDIR:
-              dir->ent64.d_type = DT_LNK;
-              break;
-            case ST_PIPEFILE:
-              dir->ent64.d_type = DT_FIFO;
-              break;
-            default:
-              dir->ent64.d_type = DT_UNKNOWN;
-              break;
-            }
-            
-            break;
+        strncpy(dir->ent64.d_name, name, max);
+        dir->ent64.d_reclen = strlen(name);
+
+        switch (ead->ed_Type)
+        {
+        case ST_FILE:
+          dir->ent64.d_type = DT_REG;
+          break;
+        case ST_ROOT:
+        case ST_USERDIR:
+          dir->ent64.d_type = DT_DIR;
+          break;
+        case ST_SOFTLINK:
+        case ST_LINKFILE:
+        case ST_LINKDIR:
+          dir->ent64.d_type = DT_LNK;
+          break;
+        case ST_PIPEFILE:
+          dir->ent64.d_type = DT_FIFO;
+          break;
+        default:
+          dir->ent64.d_type = DT_UNKNOWN;
+          break;
         }
     }
    

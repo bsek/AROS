@@ -62,6 +62,8 @@
         return -1;
     }
 
+    __dir_reset(dir, desc->fcb->handle);
+
     if (__fcb_release(desc->fcb) == 0)
     {
         __fcb_lock(desc->fcb);

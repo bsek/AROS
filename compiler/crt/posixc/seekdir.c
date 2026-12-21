@@ -42,14 +42,13 @@
     if (!desc)
         return;
 
-    if (!Examine(desc->fcb->handle, dir->priv))
-        return;
+    __dir_reset(dir, desc->fcb->handle);
 
     if (offset > 1)
         for
         (
             pos = 2;
-            (pos <= offset) && ExNext(desc->fcb->handle, dir->priv);
+            (pos <= offset) && __dir_next(dir, desc->fcb->handle);
             pos++
         );
     dir->pos = pos;
