@@ -200,6 +200,8 @@ struct MUI_SystemPData
     Object *arexx_checkmark;
     Object *first_bubble_slider;
     Object *next_bubble_slider;
+    Object *double_buffer_checkmark;
+    Object *antialias_checkmark;
     struct Hook psiHook;
 };
 
@@ -305,6 +307,27 @@ static IPTR SystemP_New(struct IClass *cl, Object *obj, struct opSet *msg)
             Child, (IPTR) VSpace(0),
             End,
 
+        Child, (IPTR) VGroup,
+            GroupFrameT(_(MSG_RENDERER)),
+            MUIA_Group_VertSpacing, 0,
+            Child, (IPTR) VSpace(0),
+            Child, (IPTR) ColGroup(2),
+                Child, (IPTR) Label1(_(MSG_DOUBLE_BUFFER)),
+                Child, HGroup,
+                    Child, (IPTR) (d.double_buffer_checkmark = MakeCheck(NULL)),
+                    Child, RectangleObject, End,
+                    End,
+                Child, (IPTR) Label1(_(MSG_ANTIALIAS)),
+                Child, HGroup,
+                    Child, (IPTR) (d.antialias_checkmark = MakeCheck(NULL)),
+                    Child, RectangleObject, End,
+                    End,
+                End,
+            Child, (IPTR) VSpace(0),
+            End,
+
+        Child, (IPTR) HVSpace,
+
         TAG_MORE, (IPTR) msg->ops_AttrList);
 
     if (!obj) return FALSE;
@@ -343,6 +366,8 @@ static IPTR SystemP_ConfigToGadgets(struct IClass *cl, Object *obj,
     ConfigToCheckmark(msg->configdata, MUICFG_Interfaces_EnableARexx, data->arexx_checkmark);
     ConfigToSlider(msg->configdata, MUICFG_BubbleHelp_FirstDelay, data->first_bubble_slider);
     ConfigToSlider(msg->configdata, MUICFG_BubbleHelp_NextDelay, data->next_bubble_slider);
+    ConfigToCheckmark(msg->configdata, MUICFG_Renderer_DoubleBuffer, data->double_buffer_checkmark);
+    ConfigToCheckmark(msg->configdata, MUICFG_Renderer_Antialias, data->antialias_checkmark);
 
     return 1;
 }
@@ -362,6 +387,8 @@ static IPTR SystemP_GadgetsToConfig(struct IClass *cl, Object *obj,
     CheckmarkToConfig(data->arexx_checkmark, msg->configdata, MUICFG_Interfaces_EnableARexx);
     SliderToConfig(data->first_bubble_slider, msg->configdata, MUICFG_BubbleHelp_FirstDelay);
     SliderToConfig(data->next_bubble_slider, msg->configdata, MUICFG_BubbleHelp_NextDelay);
+    CheckmarkToConfig(data->double_buffer_checkmark, msg->configdata, MUICFG_Renderer_DoubleBuffer);
+    CheckmarkToConfig(data->antialias_checkmark, msg->configdata, MUICFG_Renderer_Antialias);
     
     return TRUE;
 }
