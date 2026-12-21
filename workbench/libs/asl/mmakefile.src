@@ -4,7 +4,7 @@ include $(SRCDIR)/config/aros.cfg
 USER_LDFLAGS := -static
 
 FILES := basicfuncs specialreq \
-	 filereqhooks filereqsupport \
+	 filereqhooks filereqsupport filereqzune \
 	 modereqhooks modereqsupport \
          fontreqhooks fontreqsupport \
 	 propclass arrowclass listviewclass \
@@ -40,6 +40,7 @@ FUNCS := allocfilerequest	\
 
 #MM workbench-libs-asl : \
 #MM     linklibs \
+#MM     workbench-libs-muimaster-includes \
 #MM     workbench-libs-asl-catalogs \
 #MM     workbench-libs-coolimages
 

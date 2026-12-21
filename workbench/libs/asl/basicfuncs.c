@@ -742,6 +742,20 @@ BOOL GetRequesterFont(struct LayoutData *ld, struct AslBase_intern *AslBase)
 
 /*****************************************************************************************/
 
+/* Pass a message for another window on a shared IDCMP port to the user hooks */
+void ForwardForeignIntuiMsg(struct IntReq *intreq, APTR req, struct IntuiMessage *imsg,
+                            struct AslBase_intern *AslBase)
+{
+    struct IntFileReq *ifreq = (struct IntFileReq *)intreq;
+
+    if (intreq->ir_IntuiMsgFunc)
+        DoASLIntuiMsgFunc(intreq, req, imsg);
+    else if ((intreq->ir_ReqType == ASL_FileRequest) && ifreq->ifr_HookFunc && (ifreq->ifr_Flags1 & FRF_INTUIFUNC))
+        DoASLHookFunc(ifreq, FRF_INTUIFUNC, imsg, req);
+}
+
+/*****************************************************************************************/
+
 BOOL HandleEvents(struct LayoutData *ld, struct AslReqInfo *reqinfo, struct AslBase_intern *AslBase)
 {
     struct IntReq       *intreq = ld->ld_IntReq;

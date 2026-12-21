@@ -332,6 +332,8 @@ char *VecPooledCloneString(const char *name1, const char *name2, APTR pool,
                            struct AslBase_intern *AslBase);
 char *PooledIntegerToString(CONST_STRPTR fmt, IPTR value, APTR pool, struct AslBase_intern *AslBase);
 void CloseWindowSafely(struct Window *window, struct AslBase_intern *AslBase);
+void ForwardForeignIntuiMsg(struct IntReq *intreq, APTR req, struct IntuiMessage *imsg,
+                            struct AslBase_intern *AslBase);
 VOID SetBusyPointer(struct LayoutData *, struct AslBase_intern *);
 VOID ClearBusyPointer(struct LayoutData *, struct AslBase_intern *);
 
@@ -357,6 +359,10 @@ void getgadgetbounds(struct Gadget *gad, struct GadgetInfo *gi, WORD *x, WORD *y
 void connectscrollerandlistview(struct ScrollerGadget *scrollergad, Object *listview,
                                 struct AslBase_intern *AslBase);
 void FreeObjects(Object **first, Object **last, struct AslBase_intern *AslBase);
+
+/* filereqzune.c */
+
+LONG FRZuneRequest(struct ReqNode *reqnode, struct AslBase_intern *AslBase);
 
 /* locale.c */
 

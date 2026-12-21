@@ -129,7 +129,7 @@ static WORD FRCompareDirectoryNodes(struct IntFileReq *ifreq, struct ASLLVFileRe
 
 /*****************************************************************************************/
 
-static void fixpath(char *pathstring)
+void fixpath(char *pathstring)
 {
     char *start;
     WORD i, len;
@@ -410,6 +410,61 @@ static WORD FRCompareDirectoryNodes(struct IntFileReq *ifreq, struct ASLLVFileRe
 
     return diff;
 }
+
+/* Directory entry filtering as done by FRGetDirectory(); parsedpattern may be NULL */
+BOOL FRAcceptEntry(struct IntFileReq *ifreq, struct FileRequester *freq, STRPTR path,
+                   struct FileInfoBlock *fib, UBYTE *parsedpattern)
+{
+    STRPTR old_frdrawer;
+    BOOL   addentry = TRUE;
+
+    if (fib->fib_DirEntryType < 0)
+    {
+        if (ifreq->ifr_Flags2 & FRF_DRAWERSONLY) return FALSE;
+
+        if (ifreq->ifr_Flags2 & FRF_REJECTICONS)
+        {
+            WORD len = strlen(fib->fib_FileName);
+            if (len >= 5 && Stricmp(fib->fib_FileName + len - 5, ".info") == 0) return FALSE;
+        }
+
+        if (parsedpattern && !MatchPatternNoCase(parsedpattern, fib->fib_FileName)) return FALSE;
+        if (ifreq->ifr_AcceptPattern && !MatchPatternNoCase(ifreq->ifr_AcceptPattern, fib->fib_FileName)) return FALSE;
+        if (ifreq->ifr_RejectPattern && MatchPatternNoCase(ifreq->ifr_RejectPattern, fib->fib_FileName)) return FALSE;
+    }
+
+    /* Some user filter functions access freq->fr_Drawer */
+    old_frdrawer = freq->fr_Drawer;
+    freq->fr_Drawer = path;
+
+    if (ifreq->ifr_HookFunc && (ifreq->ifr_Flags1 & FRF_FILTERFUNC))
+    {
+        struct AnchorPath ap;
+
+        memset(&ap, 0, sizeof(ap));
+        ap.ap_Info = *fib;
+
+        /* 0 means add to list */
+        if (DoASLHookFunc(ifreq, FRF_FILTERFUNC, &ap, freq) != 0) addentry = FALSE;
+    }
+
+    if (addentry && ifreq->ifr_FilterFunc)
+    {
+        struct AnchorPath ap;
+
+        memset(&ap, 0, sizeof(ap));
+        ap.ap_Info = *fib;
+
+        /* TRUE means add to list */
+        if (DoASLFileFilterFunc(ifreq, freq, &ap) == 0) addentry = FALSE;
+    }
+
+    freq->fr_Drawer = old_frdrawer;
+
+    return addentry;
+}
+
+/*****************************************************************************************/
 
 BOOL FRGetDirectory(STRPTR path, struct LayoutData *ld, struct AslBase_intern *AslBase)
 {

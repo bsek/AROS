@@ -105,6 +105,14 @@ BOOL HandleEvents(struct LayoutData *, struct AslReqInfo *, struct AslBase_inter
         CallHookPkt(&(reqinfo->ParseTagsHook), &pta, ASLB(AslBase));
     }
 
+    /* Zune file requester; -1 means fall back to the classic one */
+    if (intreq->ir_ReqType == ASL_FileRequest)
+    {
+        LONG zret = FRZuneRequest(reqnode, ASLB(AslBase));
+
+        if (zret >= 0) return (BOOL)zret;
+    }
+
     /* Now do the layout stuff */
 
 
