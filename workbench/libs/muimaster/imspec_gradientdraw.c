@@ -54,6 +54,10 @@ struct RGBColour
     int red, green, blue;
 };
 
+/* The gradients go out in strips of about this many pixels: one call per
+ * line or column costs a layers walk each, many with smart refresh */
+#define STRIP_PIXELS 32768
+
 STATIC VOID TrueDitherV
     (struct RastPort *rp,
     WORD x1, WORD y1, WORD x2, WORD y2,
@@ -79,16 +83,40 @@ STATIC VOID TrueDitherV
     LONG blue =
         ((1 << SHIFT) >> 1) + (start_rgb[2] << SHIFT) + offset_y * step_b;
 
-    for (y = y1; y <= y2; y++)
-    {
-        FillPixelArray(rp, x1, y, width, 1,
-            ((red >> SHIFT) << 16) + ((green >> SHIFT) << 8) +
-            (blue >> SHIFT));
+    LONG rows = CLAMP(STRIP_PIXELS / width, 1, y2 - y1 + 1);
+    UBYTE *buf = AllocVec(width * rows * 3, 0);
 
-        red += step_r;
-        green += step_g;
-        blue += step_b;
+    for (y = y1; y <= y2; )
+    {
+        LONG n = buf ? MIN(rows, y2 - y + 1) : 1, i, c;
+
+        for (i = 0; i < n; i++)
+        {
+            UBYTE r = red >> SHIFT, g = green >> SHIFT, b = blue >> SHIFT;
+
+            if (buf)
+            {
+                UBYTE *p = buf + i * width * 3;
+                for (c = 0; c < width; c++)
+                {
+                    *p++ = r;
+                    *p++ = g;
+                    *p++ = b;
+                }
+            }
+            else
+                FillPixelArray(rp, x1, y, width, 1, (r << 16) + (g << 8) + b);
+
+            red += step_r;
+            green += step_g;
+            blue += step_b;
+        }
+        if (buf)
+            WritePixelArray(buf, 0, 0, width * 3, rp, x1, y, width, n,
+                RECTFMT_RGB);
+        y += n;
     }
+    FreeVec(buf);
 }
 
 STATIC VOID TrueDitherH
@@ -121,16 +149,45 @@ STATIC VOID TrueDitherH
     LONG blue =
         ((1 << SHIFT) >> 1) + (start_rgb[2] << SHIFT) + offset_x * step_b;
 
+    LONG width = x2 - x1 + 1;
+    LONG rows = CLAMP(STRIP_PIXELS / width, 1, height);
+    UBYTE *buf = AllocVec(width * rows * 3, 0);
+
+    if (!buf)
+    {
+        for (x = x1; x <= x2; x++)
+        {
+            FillPixelArray(rp, x, y1, 1, height,
+                ((red >> SHIFT) << 16) + ((green >> SHIFT) << 8) +
+                (blue >> SHIFT));
+
+            red += step_r;
+            green += step_g;
+            blue += step_b;
+        }
+        return;
+    }
+
+    /* one line, copied down the strip */
+    UBYTE *p = buf;
+    LONG i, y;
     for (x = x1; x <= x2; x++)
     {
-        FillPixelArray(rp, x, y1, 1, height,
-            ((red >> SHIFT) << 16) + ((green >> SHIFT) << 8) +
-            (blue >> SHIFT));
+        *p++ = red >> SHIFT;
+        *p++ = green >> SHIFT;
+        *p++ = blue >> SHIFT;
 
         red += step_r;
         green += step_g;
         blue += step_b;
     }
+    for (i = 1; i < rows; i++)
+        CopyMem(buf, buf + i * width * 3, width * 3);
+
+    for (y = y1; y <= y2; y += rows)
+        WritePixelArray(buf, 0, 0, width * 3, rp, x1, y, width,
+            MIN(rows, y2 - y + 1), RECTFMT_RGB);
+    FreeVec(buf);
 }
 
 void FillPixelArrayGradientRelative(struct RastPort *rp, int xt, int yt,
