@@ -672,7 +672,8 @@ static void flex_layout_line(struct Flexgroup_DATA *data,
 /* Gather visible children, returning FALSE on table allocation failure and
  * TRUE for an empty group. Lay out one line, or with Wrap as many lines as
  * the children need (flex_layout_line()), and queue another pass when the
- * lines' cross size differs from what MINMAX reported.
+ * lines' cross size differs from what MINMAX reported. Report the size laid
+ * out back in lm_Layout: a virtual group takes it as its virtual size.
  * Call MUI_Layout for each child but ignore its result. Return TRUE even if
  * limits force content beyond available space.
  */
@@ -703,7 +704,23 @@ static ULONG flex_layout(struct Flexgroup_DATA *data, Object *obj,
 
     if (!data->wrap)
     {
+        /* The line is never shorter than its children allow. A virtual
+           group (in a Scrollgroup) is given its visible size here and
+           takes the size reported back as its virtual size, so the line's
+           own length must be reported for it to scroll. */
+        LONG i, need = (n - 1) * data->gap;
+
+        for (i = 0; i < n; i++)
+            need += (calc[i].weight > 0) ? calc[i].min : calc[i].basis;
+        if (mainavail < need)
+            mainavail = need;
+
         flex_layout_line(data, calc, n, mainavail, 0, crossavail);
+
+        if (data->direction == MUIV_Flexgroup_Direction_Row)
+            lm->lm_Layout.Width = mainavail;
+        else
+            lm->lm_Layout.Height = mainavail;
         return TRUE;
     }
 
