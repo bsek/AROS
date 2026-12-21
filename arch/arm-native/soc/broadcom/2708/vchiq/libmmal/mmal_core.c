@@ -84,8 +84,12 @@ void mmal_queue_destroy(MMAL_QUEUE_T *queue)
     FreeVec(queue);
 }
 
+/* NULL queues are ignored, as in userland: FFmpeg's cleanup after a failed
+ * init reaches them before they are made */
 void mmal_queue_put(MMAL_QUEUE_T *queue, MMAL_BUFFER_HEADER_T *buffer)
 {
+    if (!queue || !buffer)
+        return;
     ObtainSemaphore(&queue->lock);
     buffer->next = NULL;
     *queue->last = buffer;
@@ -98,6 +102,8 @@ void mmal_queue_put(MMAL_QUEUE_T *queue, MMAL_BUFFER_HEADER_T *buffer)
 
 void mmal_queue_put_back(MMAL_QUEUE_T *queue, MMAL_BUFFER_HEADER_T *buffer)
 {
+    if (!queue || !buffer)
+        return;
     ObtainSemaphore(&queue->lock);
     buffer->next = queue->first;
     queue->first = buffer;
@@ -113,6 +119,8 @@ MMAL_BUFFER_HEADER_T *mmal_queue_get(MMAL_QUEUE_T *queue)
 {
     MMAL_BUFFER_HEADER_T *b;
 
+    if (!queue)
+        return NULL;
     ObtainSemaphore(&queue->lock);
     b = queue->first;
     if (b)
@@ -130,7 +138,7 @@ MMAL_BUFFER_HEADER_T *mmal_queue_get(MMAL_QUEUE_T *queue)
 
 unsigned int mmal_queue_length(MMAL_QUEUE_T *queue)
 {
-    return queue->length;
+    return queue ? queue->length : 0;
 }
 
 static MMAL_BUFFER_HEADER_T *queue_wait(MMAL_QUEUE_T *queue, ULONG ms)
