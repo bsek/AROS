@@ -36,7 +36,7 @@
 #define ACTION_UPDATE       (1 << 7)
 
 #define PATHBUFFERSIZE      1024
-#define COPYLEN              100
+#define COPYLEN              (256 * 1024)   /* also how often the progress gauge updates */
 
 struct MUIDisplayObjects
 {

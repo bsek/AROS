@@ -185,7 +185,7 @@ static BOOL performDataCopy(CONST_STRPTR sourcePath, CONST_STRPTR destPath, stru
         return stop;
     }
 
-    buffer = AllocVec(bufferlen, MEMF_CLEAR);
+    buffer = AllocVec(bufferlen, MEMF_ANY);
     if (buffer)
     {
         in = Open(sourcePath, MODE_OLDFILE);
