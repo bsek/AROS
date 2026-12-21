@@ -3232,11 +3232,29 @@ static void handle_release(struct IClass *cl, Object *obj, int cancel)
  * menu. Return Eat for consumed press/menu paths, zero otherwise. Never
  * reply/retain imsg; callback objects and menu data must remain valid.
  */
+/* The point is on the object as shown: it is not hidden (an inactive page
+ * keeps its handlers and old box), and no virtual group above has scrolled
+ * it out of view.
+ */
+static BOOL area_point_shown(Object *obj, WORD x, WORD y)
+{
+    Object *o;
+
+    if (!(_flags(obj) & MADF_CANDRAW))
+        return FALSE;
+
+    for (o = obj; o != NULL && o != _win(obj); o = _parent(o))
+    {
+        if (!_between(_left(o), x, _right(o)) || !_between(_top(o), y, _bottom(o)))
+            return FALSE;
+    }
+    return TRUE;
+}
+
 static IPTR event_button(Class *cl, Object *obj, struct IntuiMessage *imsg)
 {
     struct MUI_AreaData *data = INST_DATA(cl, obj);
-    BOOL in = _between(_left(obj), imsg->MouseX, _right(obj)) &&
-              _between(_top(obj), imsg->MouseY, _bottom(obj));
+    BOOL in = area_point_shown(obj, imsg->MouseX, imsg->MouseY);
 
     switch (imsg->Code) {
     case SELECTDOWN:
