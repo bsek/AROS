@@ -254,8 +254,9 @@ void ProcessPackets(struct Globals *glob)
                 if ((err = TestLock(fl, glob)))
                     break;
 
-                InitDirHandle(glob->sb, fl->ioh.first_cluster, &dh,
-                    FALSE, glob);
+                /* a NULL lock is the root directory, as for EXAMINE_OBJECT */
+                InitDirHandle(glob->sb, fl != NULL ? fl->ioh.first_cluster : 0,
+                    &dh, FALSE, glob);
 
                 dh.cur_index = fib->fib_DiskKey;
 
