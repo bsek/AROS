@@ -2,7 +2,7 @@
 #define _WANDERER_CLASSES_ICON_ATTRIBUTES_H
 
 /*
-    Copyright  2008-2023, The AROS Development Team. All rights reserved.
+    Copyright  2008-2026, The AROS Development Team. All rights reserved.
     $Id$
 */
 
@@ -67,7 +67,6 @@
 #define ICONENTRY_DRAWMODE_BACKONLY  3         /* Draw operation should _only_ draw the background     */
 
 /* Internal Icon state flags */
-#define ICONENTRY_FLAG_NEEDSUPDATE      (1<<1)        /* icon needs rendered                */
 #define ICONENTRY_FLAG_SELECTED         (1<<2)        /* icon selected state                */
 #define ICONENTRY_FLAG_FOCUS            (1<<3)        /* icon input focus state             */
 #define ICONENTRY_FLAG_VISIBLE          (1<<4)        /* icon for entry should be drawn     */

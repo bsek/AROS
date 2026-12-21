@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2001-2025, The AROS Development Team. All rights reserved.
+    Copyright (C) 2001-2026, The AROS Development Team. All rights reserved.
 */
 
 #define DEBUG 0
@@ -1088,7 +1088,7 @@ IPTR IconList__MUIM_IconList_DrawEntry(struct IClass *CLASS, Object *obj, struct
             struct Rectangle field_rect;
             LONG index = data->icld_LVMAttribs->lmva_ColumnPos[i];
 
-            if (!(data->icld_LVMAttribs->lmva_ColumnFlags[i] & LVMCF_COLVISIBLE)) continue;
+            if (!(data->icld_LVMAttribs->lmva_ColumnFlags[index] & LVMCF_COLVISIBLE)) continue;
 
             field_rect.MinX = (i == firstvis) ? linerect.MinX : x;
             field_rect.MinY = linerect.MinY;
@@ -1548,7 +1548,7 @@ IPTR IconList__MUIM_IconList_DrawEntryLabel(struct IClass *CLASS, Object *obj, s
 
     /* Add the relative position of the window */
     objrect.MinX = objX;
-    objrect.MinY = objX;
+    objrect.MinY = objY;
     objrect.MaxX = objX + objW;
     objrect.MaxY = objY + objH;
 
@@ -3679,9 +3679,7 @@ IPTR IconList__MUIM_Draw(struct IClass *CLASS, Object *obj, struct MUIP_Draw *me
                         clear_xoffset, clear_yoffset,
                         0);
                     
-                    entry->ie_Flags |= ICONENTRY_FLAG_NEEDSUPDATE;
                     DoMethod(obj, MUIM_IconList_DrawEntry, data->update_entry, index);
-                    entry->ie_Flags &= ~ICONENTRY_FLAG_NEEDSUPDATE;
                     data->icld_UpdateMode = 0;
                     data->update_entry = NULL;
                 }
@@ -3760,18 +3758,14 @@ IPTR IconList__MUIM_Draw(struct IClass *CLASS, Object *obj, struct MUIP_Draw *me
                         if (RectAndRect(&rect, &rect2))
                         {
                             // Update entry here
-                            entry->ie_Flags |= ICONENTRY_FLAG_NEEDSUPDATE;
                             DoMethod(obj, MUIM_IconList_DrawEntry, entry, ICONENTRY_DRAWMODE_PLAIN);
                             DoMethod(obj, MUIM_IconList_DrawEntryLabel, entry, ICONENTRY_DRAWMODE_PLAIN);
-                            entry->ie_Flags &= ~ICONENTRY_FLAG_NEEDSUPDATE;
                         }
                     }
                 }
 
-                entry->ie_Flags |= ICONENTRY_FLAG_NEEDSUPDATE;
                 DoMethod(obj, MUIM_IconList_DrawEntry, data->update_entry, ICONENTRY_DRAWMODE_PLAIN);
                 DoMethod(obj, MUIM_IconList_DrawEntryLabel, data->update_entry, ICONENTRY_DRAWMODE_PLAIN);
-                entry->ie_Flags &= ~ICONENTRY_FLAG_NEEDSUPDATE;
                 data->icld_UpdateMode = 0;
                 data->update_entry = NULL;
             }
@@ -4459,7 +4453,6 @@ IPTR IconList__MUIM_IconList_CreateEntry(struct IClass *CLASS, Object *obj, stru
         return (IPTR)NULL;
     }
     memset(entry, 0, sizeof(struct IconEntry));
-    entry->ie_Flags |= ICONENTRY_FLAG_NEEDSUPDATE;
     entry->ie_IconListEntry.ile_IconEntry = entry;
 
     /* Allocate Text Buffers */
@@ -4647,7 +4640,6 @@ IPTR IconList__MUIM_IconList_UpdateEntry(struct IClass *CLASS, Object *obj, stru
     /* Update filename */
     if (strcmp(message->entry->ie_IconNode.ln_Name, message->filename) != 0)
     {
-        message->entry->ie_Flags |= ICONENTRY_FLAG_NEEDSUPDATE;
         FreePooled(data->icld_Pool, message->entry->ie_IconNode.ln_Name, strlen(message->entry->ie_IconNode.ln_Name) + 1);
         if ((message->entry->ie_IconNode.ln_Name = AllocPooled(data->icld_Pool, strlen(message->filename) + 1)) == NULL)
         {
@@ -4661,7 +4653,6 @@ IPTR IconList__MUIM_IconList_UpdateEntry(struct IClass *CLASS, Object *obj, stru
     /* Update entry label */
     if (strcmp(message->entry->ie_IconListEntry.label, message->label) != 0)
     {
-        message->entry->ie_Flags |= ICONENTRY_FLAG_NEEDSUPDATE;
         FreePooled(data->icld_Pool, message->entry->ie_IconListEntry.label, strlen(message->entry->ie_IconListEntry.label) + 1);
         if ((message->entry->ie_IconListEntry.label = AllocPooled(data->icld_Pool, strlen(message->label) + 1)) == NULL)
         {
@@ -4736,7 +4727,6 @@ IPTR IconList__MUIM_IconList_UpdateEntry(struct IClass *CLASS, Object *obj, stru
         }
         if (message->entry->ie_IconListEntry.type != ST_USERDIR)
         {
-            message->entry->ie_Flags |= ICONENTRY_FLAG_NEEDSUPDATE;
             message->entry->ie_IconListEntry.type = ST_USERDIR;
         }
     }
@@ -4744,7 +4734,6 @@ IPTR IconList__MUIM_IconList_UpdateEntry(struct IClass *CLASS, Object *obj, stru
     /* Override type if specified */
     if ((message->type != 0) && (message->entry->ie_IconListEntry.type != message->type))
     {
-        message->entry->ie_Flags |= ICONENTRY_FLAG_NEEDSUPDATE;
         message->entry->ie_IconListEntry.type = message->type;
         D(bug("[IconList] %s: Overide Entry Type. New Type = %x\n", __func__, message->entry->ie_IconListEntry.type));
     }
@@ -7429,19 +7418,19 @@ IPTR IconList__MUIM_IconList_Sort(struct IClass *CLASS, Object *obj, struct MUIP
             {
                 if (entry->ie_Flags & ICONENTRY_FLAG_VISIBLE)
                 {
-                    entry->ie_Flags &= ~(ICONENTRY_FLAG_VISIBLE|ICONENTRY_FLAG_NEEDSUPDATE);
+                    entry->ie_Flags &= ~ICONENTRY_FLAG_VISIBLE;
                 }
             }
             else if (!(entry->ie_Flags & ICONENTRY_FLAG_VISIBLE))
             {
-                entry->ie_Flags |= (ICONENTRY_FLAG_VISIBLE|ICONENTRY_FLAG_NEEDSUPDATE);
+                entry->ie_Flags |= ICONENTRY_FLAG_VISIBLE;
             }
         }
         else
         {
             if (!(entry->ie_Flags & ICONENTRY_FLAG_VISIBLE))
             {
-                entry->ie_Flags |= (ICONENTRY_FLAG_VISIBLE|ICONENTRY_FLAG_NEEDSUPDATE);
+                entry->ie_Flags |= ICONENTRY_FLAG_VISIBLE;
             }
         }
 
@@ -7595,12 +7584,12 @@ IPTR IconList__MUIM_IconList_Sort(struct IClass *CLASS, Object *obj, struct MUIP
     if ((data->icld_SortFlags & MUIV_IconList_Sort_Orders) != 0)
     {
         DoMethod(obj, MUIM_IconList_CoordsSort);
+    }
 
-        /* leave hidden icons on a seperate list to speed up normal list parsing ? */
-        while ((entry = (struct IconEntry *)RemHead((struct List*)&list_HiddenIcons)))
-        {
-            AddTail((struct List*)&data->icld_IconList, (struct Node *)&entry->ie_IconNode);
-        }
+    /* leave hidden icons on a seperate list to speed up normal list parsing ? */
+    while ((entry = (struct IconEntry *)RemHead((struct List*)&list_HiddenIcons)))
+    {
+        AddTail((struct List*)&data->icld_IconList, (struct Node *)&entry->ie_IconNode);
     }
     SET(obj, MUIA_IconList_Changed, TRUE);
 
