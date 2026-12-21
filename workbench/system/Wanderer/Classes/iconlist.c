@@ -3123,18 +3123,22 @@ D(bug("[IconList]: %s()\n", __func__));
         if ((data->icld_BufferRastPort) && (data->icld_IconLabelFont))
             SetFont(data->icld_BufferRastPort, data->icld_IconLabelFont);
 
+        /* Icons are kept from Setup to Cleanup, Hide/Show happen on every resize */
         if (data->icld_LVMAttribs)
         {
-            data->icld_LVMAttribs->lvma_IconDrawer = GetIconTags
-            (
-                "WANDERER:Icons/drawer",
-                (iconlistScreen) ? ICONGETA_Screen : TAG_IGNORE, iconlistScreen,
-                (iconlistScreen) ? ICONGETA_RemapIcon : TAG_IGNORE, TRUE,
-                ICONGETA_FailIfUnavailable,        TRUE,
-                ICONGETA_GenerateImageMasks,       TRUE,
-                ICONA_ErrorCode,                   &geticon_error,
-                TAG_DONE
-            );
+            if (data->icld_LVMAttribs->lvma_IconDrawer == NULL)
+            {
+                data->icld_LVMAttribs->lvma_IconDrawer = GetIconTags
+                (
+                    "WANDERER:Icons/drawer",
+                    (iconlistScreen) ? ICONGETA_Screen : TAG_IGNORE, iconlistScreen,
+                    (iconlistScreen) ? ICONGETA_RemapIcon : TAG_IGNORE, TRUE,
+                    ICONGETA_FailIfUnavailable,        TRUE,
+                    ICONGETA_GenerateImageMasks,       TRUE,
+                    ICONA_ErrorCode,                   &geticon_error,
+                    TAG_DONE
+                );
+            }
 
 #if defined(DEBUG_ILC_ICONRENDERING)
             if (data->icld_LVMAttribs->lvma_IconDrawer == NULL)
@@ -3142,16 +3146,19 @@ D(bug("[IconList]: %s()\n", __func__));
                 D(bug("[IconList] %s: Couldnt get drawer DiskObject! (error code = 0x%p)\n", __func__, geticon_error));
             }
 #endif
-            data->icld_LVMAttribs->lvma_IconFile = GetIconTags
-            (
-                "WANDERER:Icons/file",
-                (iconlistScreen) ? ICONGETA_Screen : TAG_IGNORE, iconlistScreen,
-                (iconlistScreen) ? ICONGETA_RemapIcon : TAG_IGNORE, TRUE,
-                ICONGETA_FailIfUnavailable,        TRUE,
-                ICONGETA_GenerateImageMasks,       TRUE,
-                ICONA_ErrorCode,                   &geticon_error,
-                TAG_DONE
-            );
+            if (data->icld_LVMAttribs->lvma_IconFile == NULL)
+            {
+                data->icld_LVMAttribs->lvma_IconFile = GetIconTags
+                (
+                    "WANDERER:Icons/file",
+                    (iconlistScreen) ? ICONGETA_Screen : TAG_IGNORE, iconlistScreen,
+                    (iconlistScreen) ? ICONGETA_RemapIcon : TAG_IGNORE, TRUE,
+                    ICONGETA_FailIfUnavailable,        TRUE,
+                    ICONGETA_GenerateImageMasks,       TRUE,
+                    ICONA_ErrorCode,                   &geticon_error,
+                    TAG_DONE
+                );
+            }
 
 #if defined(DEBUG_ILC_ICONRENDERING)
             if (data->icld_LVMAttribs->lvma_IconFile == NULL)
@@ -3200,23 +3207,6 @@ D(bug("[IconList]: %s()\n", __func__));
 
     if ((rc = DoSuperMethodA(CLASS, obj, (Msg)message)))
     {
-        struct IconEntry *node = NULL;
-
-        ForeachNode(&data->icld_IconList, node)
-        {
-            if (node->ie_DiskObj)
-                FreeDiskObject(node->ie_DiskObj);
-            node->ie_DiskObj = NULL;
-        }
-        if (data->icld_LVMAttribs)
-        {
-            if (data->icld_LVMAttribs->lvma_IconDrawer)
-                FreeDiskObject(data->icld_LVMAttribs->lvma_IconDrawer);
-            data->icld_LVMAttribs->lvma_IconDrawer = NULL;
-            if (data->icld_LVMAttribs->lvma_IconFile)
-                FreeDiskObject(data->icld_LVMAttribs->lvma_IconFile);
-            data->icld_LVMAttribs->lvma_IconFile = NULL;
-        }
         if ((data->icld_BufferRastPort) && (data->icld_BufferRastPort != data->icld_DisplayRastPort))
         {
             DeleteLayer(0, data->icld_BufferRastPort->Layer);
@@ -3253,6 +3243,15 @@ IPTR IconList__MUIM_Cleanup(struct IClass *CLASS, Object *obj, struct MUIP_Clean
             FreeDiskObject(node->ie_DiskObj);
             node->ie_DiskObj = NULL;
         }
+    }
+    if (data->icld_LVMAttribs)
+    {
+        if (data->icld_LVMAttribs->lvma_IconDrawer)
+            FreeDiskObject(data->icld_LVMAttribs->lvma_IconDrawer);
+        data->icld_LVMAttribs->lvma_IconDrawer = NULL;
+        if (data->icld_LVMAttribs->lvma_IconFile)
+            FreeDiskObject(data->icld_LVMAttribs->lvma_IconFile);
+        data->icld_LVMAttribs->lvma_IconFile = NULL;
     }
 
     DoMethod(_win(obj), MUIM_Window_RemEventHandler, (IPTR)&data->ehn);
@@ -3635,6 +3634,7 @@ IPTR IconList__MUIM_Draw(struct IClass *CLASS, Object *obj, struct MUIP_Draw *me
         else if ((data->icld_UpdateMode == UPDATE_SINGLEENTRY) && (data->update_entry != NULL)) /* draw only a single entry at update_entry */
         {
             struct Rectangle rect;
+            LONG             area_originx, area_originy;
 
             if ((data->icld_DisplayFlags & ICONLIST_DISP_MODELIST) == ICONLIST_DISP_MODELIST)
             {
@@ -3690,6 +3690,9 @@ IPTR IconList__MUIM_Draw(struct IClass *CLASS, Object *obj, struct MUIP_Draw *me
                 D(bug("[IconList] %s#%d: UPDATE_SINGLEENTRY (entry @ 0x%p)\n", __func__, draw_id, data->update_entry));
 #endif
                 IconList_GetIconAreaRectangle(obj, data, data->update_entry, &rect);
+                /* The image origin is the same for every icon */
+                area_originx = rect.MinX;
+                area_originy = rect.MinY;
 
                 rect.MinX += _mleft(obj) + (data->update_entry->ie_IconX - data->icld_ViewX);
                 rect.MaxX += _mleft(obj) + (data->update_entry->ie_IconX - data->icld_ViewX);
@@ -3709,6 +3712,14 @@ IPTR IconList__MUIM_Draw(struct IClass *CLASS, Object *obj, struct MUIP_Draw *me
                         rect.MinY += ((data->icld_IconAreaLargestHeight - data->update_entry->ie_AreaHeight)/2);
                         rect.MaxY += ((data->icld_IconAreaLargestHeight - data->update_entry->ie_AreaHeight)/2);
                     }
+                }
+
+                if ((rect.MaxX < _mleft(obj)) || (rect.MinX > _mright(obj)) ||
+                    (rect.MaxY < _mtop(obj)) || (rect.MinY > _mbottom(obj)))
+                {
+                    data->icld_UpdateMode = 0;
+                    data->update_entry = NULL;
+                    goto draw_done;
                 }
 
                 if (rect.MinX < _mleft(obj)) rect.MinX = _mleft(obj);
@@ -3733,7 +3744,12 @@ IPTR IconList__MUIM_Draw(struct IClass *CLASS, Object *obj, struct MUIP_Draw *me
                     if ((entry != data->update_entry) && (entry->ie_Flags & ICONENTRY_FLAG_VISIBLE))
                     {
                         struct Rectangle rect2;
-                        IconList_GetIconAreaRectangle(obj, data, entry, &rect2);
+
+                        /* Cached area size: icon.library per entry made this O(n) per redraw */
+                        rect2.MinX = area_originx;
+                        rect2.MinY = area_originy;
+                        rect2.MaxX = area_originx + entry->ie_AreaWidth - 1;
+                        rect2.MaxY = area_originy + entry->ie_AreaHeight - 1;
 
                         rect2.MinX += _mleft(obj) - data->icld_ViewX + entry->ie_IconX;
                         rect2.MaxX += _mleft(obj) - data->icld_ViewX + entry->ie_IconX;
@@ -4122,6 +4138,8 @@ IPTR IconList__MUIM_Draw(struct IClass *CLASS, Object *obj, struct MUIP_Draw *me
     {
         struct Rectangle viewrect;
         int current = 0, first = 0, visible = 0;
+        LONG area_originx = 0, area_originy = 0;
+        BOOL have_origin = FALSE;
 
 #if defined(DEBUG_ILC_ICONRENDERING)
         D(bug("[IconList] %s#%d: MADF_DRAWOBJECT\n", __func__, draw_id));
@@ -4177,7 +4195,9 @@ IPTR IconList__MUIM_Draw(struct IClass *CLASS, Object *obj, struct MUIP_Draw *me
             {
                 if (entry->ie_Flags & ICONENTRY_FLAG_VISIBLE)
                 {
-                    if ((current >= first) && (current <= (first + visible)))
+                    if (current > (first + visible))
+                        break;
+                    if (current >= first)
                     {
                         DoMethod(obj, MUIM_IconList_DrawEntry, entry, current);
                     }
@@ -4192,7 +4212,22 @@ IPTR IconList__MUIM_Draw(struct IClass *CLASS, Object *obj, struct MUIP_Draw *me
                     (entry->ie_IconY != NO_ICON_POSITION))
                 {
                     struct Rectangle iconrect;
-                    IconList_GetIconAreaRectangle(obj, data, entry, &iconrect);
+
+                    /* One icon.library call for the image origin, cached sizes for the rest */
+                    if (!have_origin)
+                    {
+                        IconList_GetIconAreaRectangle(obj, data, entry, &iconrect);
+                        area_originx = iconrect.MinX;
+                        area_originy = iconrect.MinY;
+                        have_origin = TRUE;
+                    }
+                    else
+                    {
+                        iconrect.MinX = area_originx;
+                        iconrect.MinY = area_originy;
+                        iconrect.MaxX = area_originx + entry->ie_AreaWidth - 1;
+                        iconrect.MaxY = area_originy + entry->ie_AreaHeight - 1;
+                    }
 
                     iconrect.MinX += viewrect.MinX - data->icld_ViewX + entry->ie_IconX;
                     iconrect.MaxX += viewrect.MinX - data->icld_ViewX + entry->ie_IconX;
