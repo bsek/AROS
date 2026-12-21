@@ -334,6 +334,30 @@ void __attribute__((used)) kernel_cstart(struct TagItem *msg)
     if (__arm_arosintern.ARMI_LED_Toggle)
         __arm_arosintern.ARMI_LED_Toggle(ARM_LED_POWER, ARM_LED_ON);
 
+    /*
+     * Hunk files (bitmap fonts, keymaps) need MEMF_31BIT memory. Without a
+     * range below 2GB, split the one crossing it. The low part goes last,
+     * so other allocations take it last.
+     */
+    for (memrange = 0; memrange < nmemranges; memrange++)
+    {
+        if (memranges[memrange].upper <= 0x80000000UL)
+            break;
+    }
+    if (memrange == nmemranges)
+    {
+        for (memrange = 0; memrange < nmemranges && nmemranges < KRN_MAXMEMRANGES; memrange++)
+        {
+            if (memranges[memrange].lower < 0x80000000UL && memranges[memrange].upper > 0x80000000UL)
+            {
+                memranges[nmemranges].lower = memranges[memrange].lower;
+                memranges[nmemranges++].upper = 0x80000000UL;
+                memranges[memrange].lower = 0x80000000UL;
+                break;
+            }
+        }
+    }
+
     if (nmemranges > 0)
     {
         memlower = memranges[0].lower;
