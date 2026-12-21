@@ -727,18 +727,21 @@ BOOL CopyContent(CONST_STRPTR sourcePath, CONST_STRPTR targetDir, struct Hook *d
 
                 // need to copy .info file for directory
                 targetDirectoryLock = Lock(targetDir, ACCESS_WRITE);
-                if (hasInfoFile && first)
+                if (hasInfoFile && first && !stop)
                 {
                     STRPTR targetPath = CombinePath(FilePart(sourceInfoFilePath), targetDir);
-                    if (targetPath != NULL)
+                    /* sourceFib was walked by copyDirectory, so examine the .info itself */
+                    struct FileInfoBlock *infoFib = GetFileInfoBlock(sourceInfoFilePath);
+                    if (targetPath != NULL && infoFib != NULL)
                     {
-                        stop = performDataCopy(sourceInfoFilePath, targetPath, sourceFib, displayHook, userdata);
-                        FreeVec(targetPath);
+                        stop = performDataCopy(sourceInfoFilePath, targetPath, infoFib, displayHook, userdata);
                     }
                     else
                     {
                         stop = TRUE;
                     }
+                    FreeVec(targetPath);
+                    FreeDosObject(DOS_FIB, (APTR)infoFib);
                 }
 
                 UnLock(targetDirectoryLock);
@@ -819,6 +822,7 @@ BOOL DeleteContent(CONST_STRPTR path, struct OpModes *opModes, struct Hook *askH
                 }
             }
         }
+        FreeDosObject(DOS_FIB, (APTR)sourceFib);
     }
     else
     {
