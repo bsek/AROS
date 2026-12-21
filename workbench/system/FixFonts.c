@@ -191,11 +191,8 @@ int main()
                                     DisposeFontContents(fhead);          /* remove the fcheader */
                                     }
                                     else
-                                    {   
-                                        /* FontContents allocation */
-                                        size=IoErr();
-                                        if (size==0) rc=ERROR_NO_FREE_STORE;
-                                        else         rc=size;
+                                    {
+                                        /* No fonts in this directory, e.g. Fonts/fontconfig */
                                     }
                                 } /* if name small enough */
                             } /* if type is directory */
