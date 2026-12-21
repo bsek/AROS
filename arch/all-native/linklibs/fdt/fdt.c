@@ -467,6 +467,37 @@ BOOL FDT_GetPath(fdt_node_t node, STRPTR buf, ULONG size)
     return TRUE;
 }
 
+fdt_node_t FDT_FindPath(CONST_STRPTR path)
+{
+    fdt_node_t node = FDT_Root();
+
+    if (!path || *path != '/')
+        return FDT_NONE;
+
+    while (node != FDT_NONE && *path)
+    {
+        ULONG len;
+
+        while (*path == '/')
+            path++;
+        for (len = 0; path[len] && path[len] != '/'; len++)
+            ;
+        if (!len)
+            break;
+
+        for (node = FDT_FirstChild(node); node != FDT_NONE; node = FDT_NextSibling(node))
+        {
+            const char *name = (const char *)&CELL(node + 1);
+
+            if (!strncmp(name, path, len) && (!name[len] || name[len] == '@'))
+                break;
+        }
+        path += len;
+    }
+
+    return node;
+}
+
 ULONG FDT_ParentAddressCells(fdt_node_t node)
 {
     fdt_node_t p = FDT_Parent(node);

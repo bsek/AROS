@@ -73,6 +73,10 @@ CONST_STRPTR FDT_NodeName(fdt_node_t node);
  */
 BOOL FDT_GetPath(fdt_node_t node, STRPTR buf, ULONG size);
 
+/* The reverse: the node at a full path such as "/chosen". A component
+   without a unit address also matches a node that has one. */
+fdt_node_t FDT_FindPath(CONST_STRPTR path);
+
 /*
  * Does this node's "compatible" list contain the given string? The
  * property is a list, and a node usually names both its specific part
