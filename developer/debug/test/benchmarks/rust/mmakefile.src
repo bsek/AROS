@@ -1,0 +1,16 @@
+# Copyright (C) 2026, The AROS Development Team. All rights reserved.
+
+include $(SRCDIR)/config/aros.cfg
+-include $(SRCDIR)/tools/crosstools/rust.cfg
+
+EXEDIR := $(AROS_TESTS)/benchmarks/rust
+
+# Not part of test-benchmarks: Rust is only built with --enable-rust.
+#MM test-benchmarks-rust : tools-crosstools-rust tools-crosstools-autolibs linklibs
+
+#MM
+test-benchmarks-rust : $(EXEDIR)/rustbench
+
+$(EXEDIR)/rustbench : $(SRCDIR)/$(CURDIR)/rustbench.rs
+	%mkdirs_q $(EXEDIR)
+	+$(TARGET_RUSTC) $(TARGET_RUSTFLAGS) -C opt-level=3 -o $@ $<
