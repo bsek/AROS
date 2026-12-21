@@ -3516,6 +3516,10 @@ IPTR IconList__MUIM_Draw(struct IClass *CLASS, Object *obj, struct MUIP_Draw *me
 
     __unused IPTR               draw_id = DrawCount++;
 
+    struct RastPort             *display = data->icld_DisplayRastPort;
+    struct Layer                *display_layer = NULL;
+    struct BitMap               *display_bitmap = NULL;
+
 #if defined(DEBUG_ILC_FUNCS)
     D(bug("[IconList]: %s(obj @ 0x%p)\n", __func__, obj));
 #endif
@@ -3524,6 +3528,16 @@ IPTR IconList__MUIM_Draw(struct IClass *CLASS, Object *obj, struct MUIP_Draw *me
 #endif
 
     DoSuperMethodA(CLASS, obj, (Msg)message);
+
+    /* The display RastPort is a clone of the window's; Zune's double
+       buffering draws into another, _rp(obj), and puts that in the window */
+    if (display && display->Layer != _rp(obj)->Layer)
+    {
+        display_layer = display->Layer;
+        display_bitmap = display->BitMap;
+        display->Layer = _rp(obj)->Layer;
+        display->BitMap = _rp(obj)->BitMap;
+    }
 
     if (!(data->icld__Option_IconListFixedBackground))
     {
@@ -3965,6 +3979,11 @@ IPTR IconList__MUIM_Draw(struct IClass *CLASS, Object *obj, struct MUIP_Draw *me
                                 hrect;
             ULONG               diffw = 0,
                                 diffh = 0;
+            /* Only the new strips: the rest is still there. Not with smart
+               refresh, where no refresh follows to put right what the
+               resize drew over */
+            BOOL                partial = !data->icld__Option_IconListScaledBackground
+                                    && (_window(obj)->Flags & WFLG_REFRESHBITS) != WFLG_SMART_REFRESH;
 
 #if defined(DEBUG_ILC_ICONRENDERING)
             D(bug("[IconList] %s#%d: UPDATE_RESIZE.\n", __func__, draw_id));
@@ -4037,7 +4056,7 @@ IPTR IconList__MUIM_Draw(struct IClass *CLASS, Object *obj, struct MUIP_Draw *me
 
             data->icld_UpdateMode = 0;
 
-            if (!data->icld__Option_IconListScaledBackground)
+            if (partial)
             {
                 if (!(region = NewRegion()))
                 {
@@ -4092,7 +4111,7 @@ IPTR IconList__MUIM_Draw(struct IClass *CLASS, Object *obj, struct MUIP_Draw *me
 #endif
             MUI_Redraw(obj, MADF_DRAWOBJECT);
 
-            if (!data->icld__Option_IconListScaledBackground)
+            if (partial)
             {
                 if (diffh||diffw)
                 {
@@ -4213,6 +4232,12 @@ IPTR IconList__MUIM_Draw(struct IClass *CLASS, Object *obj, struct MUIP_Draw *me
     data->icld_UpdateMode = 0;
 
 draw_done:;
+
+    if (display_layer)
+    {
+        display->Layer = display_layer;
+        display->BitMap = display_bitmap;
+    }
 
 #if defined(DEBUG_ILC_ICONRENDERING)
     D(bug("[IconList] %s: Draw finished for id %d\n", __func__, draw_id));
