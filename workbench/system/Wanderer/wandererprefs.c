@@ -133,7 +133,7 @@ static unsigned char strtochar(STRPTR st)
 ///
 /******** code from workbench/c/Info.c **************************************/
 ///fmtlarge()
-static void fmtlarge(UBYTE *buf, ULONG num)
+static void fmtlarge(UBYTE *buf, UQUAD num)
 {
   UQUAD d;
   UBYTE ch;
@@ -143,7 +143,7 @@ static void fmtlarge(UBYTE *buf, ULONG num)
     ULONG dec;
   } array =
   {
-    num,
+    (ULONG)num,
     0
   };
 
@@ -367,17 +367,13 @@ D(bug("[Wanderer:Prefs] ProcessUserScreenTitle: EXTERN screentitle_TemplateLen =
 
         if (found)
         {
-          temp[screentitle_curChar + 1] = 's';
-          temp[screentitle_curChar + 2] = ' ';
-
-          sprintf(title, temp, infostr);
-
-          screentitle_curChar = screentitle_curChar + strlen(infostr);
-          strncpy(buffer, title, screentitle_curChar);
-          strcpy(&buffer[screentitle_curChar], &temp[(screentitle_curChar + 3) - strlen(infostr)]);
+          /* The template is user text, never use it as a format */
+          snprintf(buffer, sizeof(buffer), "%.*s%s%s",
+                   screentitle_curChar, temp, infostr, &temp[screentitle_curChar + 3]);
           strcpy(temp, buffer);
 
-          screentitle_TemplateLen = screentitle_TemplateLen + strlen(infostr);
+          screentitle_curChar = screentitle_curChar + strlen(infostr) - 1;
+          screentitle_TemplateLen = strlen(temp);
         }
         else
         {
