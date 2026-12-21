@@ -2393,7 +2393,8 @@ static void group_minmax_horiz(struct IClass *cl, Object *obj,
             found_nonzero_vweight = TRUE;
         }
     }
-    if (!found_nonzero_vweight)
+    /* no children: an empty group, which limits nothing */
+    if (!found_nonzero_vweight && data->num_visible_children > 0)
     {
         tmp.MaxHeight = tmp.MinHeight;
     }
@@ -2475,7 +2476,8 @@ static void group_minmax_vert(struct IClass *cl, Object *obj,
             found_nonzero_hweight = TRUE;
         }
     }
-    if (!found_nonzero_hweight)
+    /* no children: an empty group, which limits nothing */
+    if (!found_nonzero_hweight && data->num_visible_children > 0)
     {
         tmp.MaxWidth = tmp.MinWidth;
     }
