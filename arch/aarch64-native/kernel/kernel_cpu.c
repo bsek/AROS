@@ -142,6 +142,9 @@ void cpu_Register()
     struct KernelBase *KernelBase;
     cpuid_t cpunum = GetCPUNumber();
 
+    /* ThisTask mirror: the boot CPU put the bootstrap task in our TLS */
+    asm volatile("msr tpidrro_el0, %0" : : "r"(TLS_PTR_GET()->ThisTask));
+
     /* VBAR_EL1 is per-core and resets UNKNOWN - vectors first. */
     core_SetupIntrCore();
 

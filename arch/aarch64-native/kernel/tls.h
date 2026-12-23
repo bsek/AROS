@@ -64,4 +64,35 @@ typedef struct tls
         (__tls -> name) = val; \
     } while(0);
 
+/* ThisTask is mirrored in TPIDRRO_EL0: one read, no migration window. */
+#define THISTASK_SET(val) \
+    do { \
+        void *__val = (val); \
+        TLS_SET(ThisTask, __val); \
+        asm volatile("msr tpidrro_el0, %0" : : "r"(__val) : "memory"); \
+    } while (0)
+
+#if defined(THISTASK_CHECK)
+/* Debug: trap (brk #0x7a) if the mirror differs from the TLS field */
+#define THISTASK_GET() \
+    ({ \
+        void *__t, *__c; \
+        unsigned long __daif; \
+        asm volatile("mrs %0, daif\n\tmsr daifset, #3\n\tmrs %1, tpidrro_el0" \
+                     : "=&r"(__daif), "=r"(__t) : : "memory"); \
+        __c = TLS_PTR_GET()->ThisTask; \
+        if (__c != __t) \
+            asm volatile("brk #0x7a"); \
+        asm volatile("msr daif, %0" : : "r"(__daif) : "memory"); \
+        __t; \
+    })
+#else
+#define THISTASK_GET() \
+    ({ \
+        void *__t; \
+        asm volatile("mrs %0, tpidrro_el0" : "=r"(__t)); \
+        __t; \
+    })
+#endif
+
 #endif
