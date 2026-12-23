@@ -339,22 +339,22 @@ struct Exec_PlatformData
         if (!((prev) & 0x40)) asm volatile("msr daifclr, #1" ::: "memory"); \
     } while(0)
 
-#define GET_THIS_TASK           TLS_GET(ThisTask)
+#define GET_THIS_TASK           ((struct Task *)THISTASK_GET())
 #define SCHEDQUANTUM_SET(val)           TLS_SET(Quantum,(val))
 #define SCHEDQUANTUM_GET                TLS_GET(Quantum)
 #define SCHEDELAPSED_SET(val)           TLS_SET(Elapsed,(val))
 #define SCHEDELAPSED_GET                TLS_GET(Elapsed)
 #if !defined(__AROSEXEC_SMP__)
-#define SET_THIS_TASK(x)        TLS_SET(ThisTask,(x))
+#define SET_THIS_TASK(x)        THISTASK_SET(x)
 #else
-#define SET_THIS_TASK(x)        TLS_SET(ThisTask,(x)); \
+#define SET_THIS_TASK(x)        THISTASK_SET(x); \
     KrnSpinLock(&PrivExecBase(SysBase)->TaskRunningSpinLock, NULL, SPINLOCK_MODE_WRITE); \
     AddHead(&PrivExecBase(SysBase)->TaskRunning, (struct Node *)(x)); \
     KrnSpinUnLock(&PrivExecBase(SysBase)->TaskRunningSpinLock)
 /* The same for a caller that holds TaskRunningSpinLock (core_Dispatch) */
 #define SET_THIS_TASK_LOCKED(x) \
     do { \
-        TLS_SET(ThisTask,(x)); \
+        THISTASK_SET(x); \
         AddHead(&PrivExecBase(SysBase)->TaskRunning, (struct Node *)(x)); \
     } while (0)
 #endif

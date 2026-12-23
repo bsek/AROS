@@ -288,6 +288,8 @@ void __attribute__((used)) kernel_cstart(struct TagItem *msg)
 
     /* Set TPIDR_EL1 for TLS access BEFORE any bug() calls */
     asm volatile("msr tpidr_el1, %0" : : "r"(__tls));
+    /* ThisTask mirror resets UNKNOWN */
+    asm volatile("msr tpidrro_el0, xzr");
 
     /* Boot CPU is always logical 0. */
     __tls->CPUNumber = 0;

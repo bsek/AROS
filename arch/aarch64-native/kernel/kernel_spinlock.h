@@ -19,7 +19,7 @@
 
 /* The task running on this CPU */
 #include "tls.h"
-#define krnSpinThisTask()       TLS_GET(ThisTask)
+#define krnSpinThisTask()       ((struct Task *)THISTASK_GET())
 
 #define SPINLOCK_BUSY_FOR_READ  (SPINLOCKF_WRITE | SPINLOCKF_UPDATING)
 
