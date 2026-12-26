@@ -75,7 +75,10 @@
 
     // initialize static mutexes
     if (SemaphoreClaimInit(sem))
+    {
         _pthread_mutex_init(mutex, NULL, TRUE);
+        SemaphoreInitDone();
+    }
 
     // normal mutexes would simply deadlock here
     if (mutex->kind == PTHREAD_MUTEX_ERRORCHECK && SemaphoreIsMine(sem))

@@ -136,6 +136,7 @@ extern volatile BOOL __pthread_exiting;
 extern int SemaphoreIsInvalid(struct SignalSemaphore *sem);
 extern void SemaphorePublish(struct SignalSemaphore *sem);
 extern int SemaphoreClaimInit(struct SignalSemaphore *sem);
+extern void SemaphoreInitDone(void);
 extern int SemaphoreIsMine(struct SignalSemaphore *sem);
 extern ThreadInfo *GetThreadInfo(pthread_t thread);
 extern pthread_t GetThreadId(struct Task *task);
