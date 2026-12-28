@@ -16,6 +16,7 @@
 #include "backend.h"
 #include "ldscript.h"
 #include "gensets.h"
+#include "aarch64.h"
 
 #define EXTRA_ARG_CNT 2
 
@@ -309,6 +310,7 @@ int main(int argc, char *argv[])
        incremental = 2 -> don't do final linking AND STILL produce symbol sets.  */
     int incremental = 0, ignore_undefined_symbols = 0;
     int strip_all   = 0;
+    int gc_sections = 0;
     int cnt, i, libcnt = 0, relcnt = 0;
     char *linkAddress = NULL;
 
@@ -378,6 +380,17 @@ int main(int argc, char *argv[])
                 strip_all = 1;
                 argv[cnt][1] = 'r'; /* Just some non-harming option... */
             }
+            else
+            /* Left to the final link: the first pass does not know that the
+               symbol sets have to be kept */
+            if (strcmp(argv[cnt], "--gc-sections") == 0 || strcmp(argv[cnt], "-gc-sections") == 0)
+            {
+                gc_sections = 1;
+                strcpy(argv[cnt], "-r"); /* Just some non-harming option... */
+            }
+            else
+            if (strcmp(argv[cnt], "--no-gc-sections") == 0 || strcmp(argv[cnt], "-no-gc-sections") == 0)
+                gc_sections = 0;
             else
             /* Start address specified .. */
             if ((strncmp(&argv[cnt][1], "Ttext", 6) == 0) || ((strncmp(&argv[cnt][1], "Wl,-Ttext", 10) == 0)))
@@ -652,6 +665,18 @@ int main(int argc, char *argv[])
     if (linkAddress != NULL)
         fprintf(ldscriptfile, "ENTRY(_start)\n");
 
+    /* Only the startup code, which brings this set, is known to lead to all
+       that a program uses. The .eh_frame section is kept, and with it every
+       function that has unwind information. */
+    if (gc_sections)
+    {
+        struct setnode *n;
+        for (n = setlist; n; n = n->next)
+            if (strncmp(n->secname, ".aros.set.PROGRAM_ENTRIES", 25) == 0)
+                break;
+        gc_sections = (n != NULL && incremental == 0);
+    }
+
     if (setlist) {
         struct setnode *n;
         for (n = setlist; n; n = n->next) {
@@ -921,7 +946,7 @@ int main(int argc, char *argv[])
     else
 #endif
     {
-        argallocs += 12;
+        argallocs += 15;
         cmdargv = xmalloc(sizeof(char *) * (argallocs + 1));
         cmdargv[0] = ld_name;
         cmdargv[1] = OBJECT_FORMAT;
@@ -960,6 +985,12 @@ int main(int argc, char *argv[])
             if (ld_has_force_group_allocation(ld_name))
                 cmdargv[8 + cnt++] = "--force-group-allocation";
         }
+        if (gc_sections)
+        {
+            cmdargv[8 + cnt++] = "--gc-sections";
+            cmdargv[8 + cnt++] = "-u";
+            cmdargv[8 + cnt++] = "__startup_entry";
+        }
         cmdargv[8 + cnt] = do_verbose;
         cmdargv[9 + cnt] = NULL;
 
@@ -977,6 +1008,10 @@ int main(int argc, char *argv[])
     }
 
     chmod(output, 0766);
+
+#ifdef TARGET_CPU_aarch64
+    aarch64_finish(output, tempoutput, strip_all);
+#endif
 
     if (strip_all)
     {

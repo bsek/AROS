@@ -44,9 +44,9 @@ endif
 
 all : $(COLLECTAROSBIN)
 
-COLLECT-AROS-FILES := collect-aros.c gensets.c misc.c $(COLLECT-AROS-BACKEND) \
+COLLECT-AROS-FILES := collect-aros.c aarch64.c gensets.c misc.c $(COLLECT-AROS-BACKEND) \
                       $(COLLECT-AROS-DOCOMMAND)
-$(COLLECTAROSBIN) : misc.h ldscript.h gensets.h docommand.h backend.h $(CAGENDIR)/env.h
+$(COLLECTAROSBIN) : misc.h ldscript.h gensets.h docommand.h backend.h aarch64.h $(CAGENDIR)/env.h
 $(COLLECTAROSBIN) : $(COLLECT-AROS-FILES)
 	$(Q)$(MECHO) "Compiling $(notdir $@)..."
 	$(Q)$(HOST_CC) -o $@ $(COLLECT_CFLAGS) $(COLLECT-AROS-FILES) $(HOST_LDFLAGS) 
