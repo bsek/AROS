@@ -1035,8 +1035,17 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +}
 diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/library/std/src/sys/pal/unix/mod.rs rustc-1.98.1-src/library/std/src/sys/pal/unix/mod.rs
 --- rustc-1.98.1-src.orig/library/std/src/sys/pal/unix/mod.rs	2026-09-01 06:56:03.000000000 +0000
-+++ rustc-1.98.1-src/library/std/src/sys/pal/unix/mod.rs	2026-09-14 11:47:36.282753402 +0000
-@@ -85,6 +85,7 @@
++++ rustc-1.98.1-src/library/std/src/sys/pal/unix/mod.rs	2026-12-28 15:40:36.310836000 +0000
+@@ -39,6 +39,8 @@
+     stack_overflow::init();
+     #[cfg(not(target_os = "vita"))]
+     crate::sys::args::init(argc, argv);
++    #[cfg(target_os = "aros")]
++    crate::sys::process::init();
+ 
+     // Normally, `thread::spawn` will call `Thread::set_name` but since this thread
+     // already exists, we have to call it ourselves. We only do this on Apple targets
+@@ -85,6 +87,7 @@
              target_os = "horizon",
              target_os = "vita",
              target_os = "rtems",
@@ -1126,11 +1135,23 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
          path.has_root() && path.prefix().is_some()
 diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/library/std/src/sys/paths/unix.rs rustc-1.98.1-src/library/std/src/sys/paths/unix.rs
 --- rustc-1.98.1-src.orig/library/std/src/sys/paths/unix.rs	2026-09-01 06:56:03.000000000 +0000
-+++ rustc-1.98.1-src/library/std/src/sys/paths/unix.rs	2026-09-14 11:47:36.286722102 +0000
-@@ -342,6 +342,16 @@
-     }
- }
++++ rustc-1.98.1-src/library/std/src/sys/paths/unix.rs	2026-12-28 15:54:23.072320000 +0000
+@@ -11,7 +11,8 @@
+ use crate::sys::pal::cvt;
+ use crate::{fmt, io, iter, mem, ptr, slice, str};
  
+-const PATH_SEPARATOR: u8 = b':';
++// A DOS name has a colon in it: posixc takes commas too.
++const PATH_SEPARATOR: u8 = if cfg!(target_os = "aros") { b',' } else { b':' };
+ 
+ #[cfg(target_os = "espidf")]
+ pub fn getcwd() -> io::Result<PathBuf> {
+@@ -340,6 +341,16 @@
+             Ok(PathBuf::from(OsStr::from_bytes(name)))
+         }
+     }
++}
++
 +#[cfg(target_os = "aros")]
 +pub fn current_exe() -> io::Result<PathBuf> {
 +    // There is no /proc on AROS; the C start-up hands the program name over
@@ -1139,12 +1160,10 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +        .next()
 +        .map(PathBuf::from)
 +        .ok_or_else(|| io::const_error!(io::ErrorKind::NotFound, "no argv[0] available"))
-+}
-+
+ }
+ 
  #[cfg(target_os = "redox")]
- pub fn current_exe() -> io::Result<PathBuf> {
-     crate::fs::read_to_string("/scheme/sys/exe").map(PathBuf::from)
-@@ -409,6 +419,7 @@
+@@ -409,6 +420,7 @@
          cfg_select! {
              target_vendor = "apple" => darwin_temp_dir(),
              target_os = "android" => PathBuf::from("/data/local/tmp"),
@@ -1152,7 +1171,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
              _ => PathBuf::from("/tmp"),
          }
      })
-@@ -418,8 +429,20 @@
+@@ -418,8 +430,20 @@
      return crate::env::var_os("HOME")
          .filter(|s| !s.is_empty())
          .or_else(|| unsafe { fallback() })
@@ -1185,20 +1204,880 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
          // This is required by the compiler to exist (e.g., it's a lang item),
          // but it's never actually called by the compiler because
          // __CxxFrameHandler3 (msvc) / __gxx_wasm_personality_v0 (wasm) is the
-diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/library/std/src/sys/process/unix/unix.rs rustc-1.98.1-src/library/std/src/sys/process/unix/unix.rs
---- rustc-1.98.1-src.orig/library/std/src/sys/process/unix/unix.rs	2026-09-01 06:56:03.000000000 +0000
-+++ rustc-1.98.1-src/library/std/src/sys/process/unix/unix.rs	2026-09-14 12:03:37.815725390 +0000
-@@ -1191,8 +1191,10 @@
-         #[cfg(not(target_os = "l4re"))]
-         libc::SIGPROF => " (SIGPROF)",
-         #[cfg(not(any(target_os = "l4re", target_os = "rtems")))]
-+        #[cfg(not(target_os = "aros"))]
-         libc::SIGWINCH => " (SIGWINCH)",
-         #[cfg(not(any(target_os = "haiku", target_os = "l4re")))]
-+        #[cfg(not(target_os = "aros"))]
-         libc::SIGIO => " (SIGIO)",
-         #[cfg(target_os = "haiku")]
-         libc::SIGPOLL => " (SIGPOLL)",
+diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/library/std/src/sys/process/mod.rs rustc-1.98.1-src/library/std/src/sys/process/mod.rs
+--- rustc-1.98.1-src.orig/library/std/src/sys/process/mod.rs	2026-09-01 06:56:03.000000000 +0000
++++ rustc-1.98.1-src/library/std/src/sys/process/mod.rs	2026-12-28 15:40:36.310485000 +0000
+@@ -33,6 +33,8 @@
+ pub use imp::PidFd;
+ #[cfg(target_family = "unix")]
+ pub use imp::getppid;
++#[cfg(target_os = "aros")]
++pub use imp::init;
+ pub use imp::{
+     ChildPipe, Command, CommandArgs, EnvKey, ExitCode, ExitStatus, ExitStatusError, Process, Stdio,
+     getpid, read_output,
+diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/library/std/src/sys/process/unix/aros.rs rustc-1.98.1-src/library/std/src/sys/process/unix/aros.rs
+--- rustc-1.98.1-src.orig/library/std/src/sys/process/unix/aros.rs	1970-01-01 00:00:00.000000000 +0000
++++ rustc-1.98.1-src/library/std/src/sys/process/unix/aros.rs	2026-12-28 15:49:44.584556000 +0000
+@@ -0,0 +1,761 @@
++//! Child processes on AROS, which has no `fork`: `LoadSeg()` loads the program
++//! and `CreateNewProc()` starts it.
++//!
++//! The child's streams are DOS file handles of its own, which DOS closes when
++//! the child ends. Its exit code comes from `NP_ExitCode`, a function DOS calls
++//! in the child's process; posixc's `waitpid` only works in the task that made
++//! the child.
++//!
++//! exec and dos are called through their jump tables with the base as the last
++//! argument. m68k and i386 pass arguments differently and cannot start programs.
++
++use super::common::*;
++use crate::ffi::{CStr, CString, OsStr, c_char, c_int, c_long, c_void};
++use crate::num::NonZero;
++use crate::os::unix::ffi::{OsStrExt, OsStringExt};
++use crate::process::StdioPipes;
++use crate::sync::atomic::Ordering::{Acquire, Relaxed, Release};
++use crate::sync::atomic::{Atomic, AtomicBool, AtomicPtr, AtomicU32};
++use crate::sync::{Arc, Mutex};
++use crate::sys::futex::{futex_wait, futex_wake_all};
++use crate::sys::{sync as sys_sync, thread};
++use crate::time::Duration;
++use crate::{fmt, io, mem, ptr};
++
++////////////////////////////////////////////////////////////////////////////////
++// exec.library and dos.library
++////////////////////////////////////////////////////////////////////////////////
++
++unsafe extern "C" {
++    static SysBase: *mut c_void;
++    static DOSBase: *mut c_void;
++    fn __get_default_file(fd: c_int, handle: *mut c_long) -> c_int;
++    fn __stdc_ioerr2errno(ioerr: c_int) -> c_int;
++}
++
++/// Calls function `$lvo` of `$base` with `$args`.
++macro_rules! call {
++    ($base:ident, $lvo:literal, fn($($ty:ty),*) -> $ret:ty $(, $arg:expr)*) => {{
++        let base = $base;
++        let function = *(base as *const *const c_void).offset(-$lvo);
++        let function: unsafe extern "C" fn($($ty,)* *mut c_void) -> $ret = mem::transmute(function);
++        function($($arg,)* base)
++    }};
++}
++
++/// A BCPL pointer: an address, shifted on some architectures.
++type Bptr = *mut c_void;
++
++fn baddr(b: Bptr) -> *mut Bptr {
++    let shift = if cfg!(any(target_arch = "m68k", target_arch = "riscv64")) { 2 } else { 0 };
++    ptr::with_exposed_provenance_mut(b.expose_provenance() << shift)
++}
++
++fn mkbaddr(p: *mut Bptr) -> Bptr {
++    let shift = if cfg!(any(target_arch = "m68k", target_arch = "riscv64")) { 2 } else { 0 };
++    ptr::with_exposed_provenance_mut(p.expose_provenance() >> shift)
++}
++
++const MODE_OLDFILE: i32 = 1005;
++const MODE_NEWFILE: i32 = 1006;
++const SHARED_LOCK: i32 = -2;
++const OFFSET_BEGINNING: i32 = -1;
++const OFFSET_CURRENT: i32 = 0;
++const LOCAL_VAR: i32 = 1 << 9; // GVF_LOCAL_ONLY | LV_VAR
++const SIGBREAKF_CTRL_C: u32 = 1 << 12;
++
++fn io_err() -> io::Error {
++    let code = unsafe { call!(DOSBase, 22, fn() -> isize) };
++    io::Error::from_raw_os_error(unsafe { __stdc_ioerr2errno(code as c_int) })
++}
++
++/// The start of dos/dosextens.h's `struct FileHandle`.
++#[repr(C)]
++struct FileHandle {
++    flags: u32,
++    interactive: i32,
++    port: *mut c_void,
++    buf: Bptr,
++    pos: i32,
++    end: i32,
++    funcs: [usize; 3],
++    key: usize,
++}
++
++/// A file handle for the child; closed here only when it was not started.
++struct Handle {
++    fh: Bptr,
++    /// DOS closes it when the child ends.
++    owned: bool,
++}
++
++impl Handle {
++    fn open(name: &CStr, mode: i32) -> io::Result<Handle> {
++        let fh = unsafe {
++            call!(DOSBase, 5, fn(*const c_char, i32) -> Bptr, name.as_ptr(), mode)
++        };
++        if fh.is_null() { Err(io_err()) } else { Ok(Handle { fh, owned: true }) }
++    }
++
++    /// A second handle on what `fh` has open, at the same position.
++    fn duplicate(fh: Bptr) -> Option<Handle> {
++        unsafe {
++            let lock = Lock(call!(DOSBase, 62, fn(Bptr) -> Bptr, fh));
++            if lock.0.is_null() {
++                return None;
++            }
++            let new = call!(DOSBase, 63, fn(Bptr) -> Bptr, lock.0);
++            if new.is_null() {
++                return None;
++            }
++            mem::forget(lock); // part of the handle now
++            let position = call!(DOSBase, 11, fn(Bptr, i32, i32) -> i32, fh, 0, OFFSET_CURRENT);
++            if position > 0 {
++                call!(DOSBase, 11, fn(Bptr, i32, i32) -> i32, new, position, OFFSET_BEGINNING);
++            }
++            Some(Handle { fh: new, owned: true })
++        }
++    }
++}
++
++impl Drop for Handle {
++    fn drop(&mut self) {
++        if self.owned {
++            unsafe { call!(DOSBase, 6, fn(Bptr) -> i32, self.fh) };
++        }
++    }
++}
++
++struct Lock(Bptr);
++
++impl Lock {
++    fn new(name: &CStr) -> io::Result<Lock> {
++        let lock = unsafe {
++            call!(DOSBase, 14, fn(*const c_char, i32) -> Bptr, name.as_ptr(), SHARED_LOCK)
++        };
++        if lock.is_null() { Err(io_err()) } else { Ok(Lock(lock)) }
++    }
++}
++
++impl Drop for Lock {
++    fn drop(&mut self) {
++        unsafe { call!(DOSBase, 15, fn(Bptr) -> i32, self.0) };
++    }
++}
++
++struct Segments(Bptr);
++
++impl Segments {
++    fn load(name: &CStr) -> io::Result<Segments> {
++        let seg = unsafe { call!(DOSBase, 25, fn(*const c_char) -> Bptr, name.as_ptr()) };
++        if !seg.is_null() {
++            return Ok(Segments(seg));
++        }
++        // LoadSeg() has many ways to say that a file is not a program
++        let error = io_err();
++        Err(match Lock::new(name) {
++            Ok(_) if error.kind() != io::ErrorKind::OutOfMemory => {
++                io::Error::from_raw_os_error(libc::ENOEXEC)
++            }
++            _ => error,
++        })
++    }
++}
++
++impl Drop for Segments {
++    fn drop(&mut self) {
++        unsafe { call!(DOSBase, 26, fn(Bptr) -> i32, self.0) };
++    }
++}
++
++////////////////////////////////////////////////////////////////////////////////
++// The command path
++////////////////////////////////////////////////////////////////////////////////
++
++/// The main thread's CLI; other threads have none.
++static MAIN_CLI: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
++
++/// Called on the main thread before `main`.
++pub fn init() {
++    if !cfg!(any(target_arch = "m68k", target_arch = "x86")) {
++        MAIN_CLI.store(unsafe { call!(DOSBase, 82, fn() -> *mut c_void) }, Relaxed);
++    }
++}
++
++/// The start of dos/dosextens.h's `struct CommandLineInterface`.
++#[repr(C)]
++struct Cli {
++    result2: i32,
++    set_name: Bptr,
++    command_dir: Bptr,
++}
++
++/// The directories of the shell's `Path`, each a next pointer and a lock.
++fn command_path() -> impl Iterator<Item = Bptr> {
++    let cli = MAIN_CLI.load(Relaxed).cast::<Cli>();
++    let mut entry = if cli.is_null() { ptr::null_mut() } else { unsafe { (*cli).command_dir } };
++    crate::iter::from_fn(move || {
++        let node = baddr(entry);
++        if node.is_null() {
++            return None;
++        }
++        unsafe {
++            entry = *node;
++            Some(*node.add(1))
++        }
++    })
++}
++
++/// A copy of the command path for the child, which frees it.
++fn copy_command_path() -> Bptr {
++    let mut first = ptr::null_mut();
++    let mut link: *mut Bptr = &raw mut first;
++    for lock in command_path() {
++        unsafe {
++            // AllocVec(MEMF_CLEAR), as DOS does
++            let size = 2 * size_of::<Bptr>();
++            let node = call!(SysBase, 114, fn(usize, u32) -> *mut Bptr, size, 1 << 16);
++            if node.is_null() {
++                break;
++            }
++            *node.add(1) = call!(DOSBase, 16, fn(Bptr) -> Bptr, lock);
++            *link = mkbaddr(node);
++            link = node;
++        }
++    }
++    first
++}
++
++fn name_from_lock(lock: Bptr) -> Option<Vec<u8>> {
++    let mut name = vec![0u8; 1024];
++    let (buf, len) = (name.as_mut_ptr(), name.len() as i32);
++    if unsafe { call!(DOSBase, 67, fn(Bptr, *mut u8, i32) -> i32, lock, buf, len) } == 0 {
++        return None;
++    }
++    name.truncate(name.iter().position(|&b| b == 0)?);
++    Some(name)
++}
++
++/// Loads `program`. A plain name is looked for in the directories of the
++/// variable PATH, separated by commas, in the shell's path and in `C:`.
++fn load(program: &CStr, path: Option<&OsStr>) -> io::Result<(Segments, CString)> {
++    let name = program.to_bytes();
++    if name.contains(&b'/') || name.contains(&b':') {
++        let name = crate::sys::path::to_dos_path(name).unwrap_or_else(|| name.to_vec());
++        let name = CString::new(name)?;
++        return Ok((Segments::load(&name)?, name));
++    }
++
++    let variable = path.map_or(&b""[..], |p| p.as_bytes()).split(|&b| b == b',');
++    let dirs = variable
++        .filter(|d| !d.is_empty())
++        .map(|d| d.to_vec())
++        .chain(command_path().filter_map(|lock| name_from_lock(lock)))
++        .chain([b"C:".to_vec()]);
++    for mut file in dirs {
++        if !matches!(file.last(), Some(b'/' | b':')) {
++            file.push(b'/');
++        }
++        file.extend_from_slice(name);
++        let file = CString::new(file)?;
++        match Segments::load(&file) {
++            Err(e) if e.raw_os_error() == Some(libc::ENOMEM) => return Err(e),
++            Err(_) => {}
++            Ok(segments) => return Ok((segments, file)),
++        }
++    }
++    Err(io::Error::from_raw_os_error(libc::ENOENT))
++}
++
++////////////////////////////////////////////////////////////////////////////////
++// Arguments, variables and streams
++////////////////////////////////////////////////////////////////////////////////
++
++/// The arguments as one line, quoted as the C start-up and ReadArgs() read it.
++fn command_line(args: &CStringArray) -> CString {
++    let mut line = Vec::new();
++    for arg in args.iter().skip(1).map(CStr::to_bytes) {
++        if !line.is_empty() {
++            line.push(b' ');
++        }
++        let plain = !arg.is_empty()
++            && arg[0] != b'"'
++            && !arg.iter().any(|b| b.is_ascii_whitespace() || *b == 0x0b);
++        if plain {
++            line.extend_from_slice(arg);
++            continue;
++        }
++        line.push(b'"');
++        for &b in arg {
++            match b {
++                b'\n' => line.extend_from_slice(b"*N"),
++                b'"' | b'*' => line.extend_from_slice(&[b'*', b]),
++                _ => line.push(b),
++            }
++        }
++        line.push(b'"');
++    }
++    line.push(b'\n');
++    unsafe { CString::from_vec_unchecked(line) } // made of C strings
++}
++
++/// exec/nodes.h's `struct Node`, and `struct MinList` seen as one.
++#[repr(C)]
++struct Node {
++    succ: *mut Node,
++    pred: *mut Node,
++    kind_or_tail_pred: *mut Node,
++    name: *mut c_char,
++}
++
++/// Gives this task the child's variables until dropped: `CreateNewProc()`
++/// copies the variables of its caller.
++struct Variables {
++    list: *mut *mut Node,
++    first: *mut Node,
++    last: *mut Node,
++}
++
++impl Variables {
++    fn set(name: &CStr, value: &CStr) -> io::Result<()> {
++        let ok = unsafe {
++            call!(DOSBase, 150, fn(*const c_char, *const c_char, i32, i32) -> i32,
++                name.as_ptr(), value.as_ptr(), -1, LOCAL_VAR)
++        };
++        if ok == 0 { Err(io_err()) } else { Ok(()) }
++    }
++
++    fn replace(env: &[(CString, CString)]) -> io::Result<Variables> {
++        // Any variable leads to the list, whose head has no predecessor.
++        let mark = c"RUST_SPAWN";
++        Self::set(mark, c"1")?;
++        let variables = unsafe {
++            let mut node = call!(DOSBase, 153, fn(*const c_char, u32) -> *mut Node, mark.as_ptr(), 0);
++            while !(*node).pred.is_null() {
++                node = (*node).pred;
++            }
++            call!(DOSBase, 152, fn(*const c_char, i32) -> i32, mark.as_ptr(), LOCAL_VAR);
++            // head, tail and tail_pred
++            let list = node.cast::<*mut Node>();
++            let saved = Variables { list, first: *list, last: *list.add(2) };
++            *list = list.add(1).cast();
++            *list.add(2) = list.cast();
++            saved
++        };
++        for (name, value) in env {
++            Self::set(name, value)?;
++        }
++        Ok(variables)
++    }
++}
++
++impl Drop for Variables {
++    fn drop(&mut self) {
++        unsafe {
++            let tail = self.list.add(1).cast::<Node>();
++            loop {
++                let node = *self.list;
++                if node == tail {
++                    break;
++                }
++                call!(DOSBase, 152, fn(*const c_char, i32) -> i32, (*node).name, LOCAL_VAR);
++                if *self.list == node {
++                    break;
++                }
++            }
++            if self.first != tail {
++                *self.list = self.first;
++                *self.list.add(2) = self.last;
++            }
++        }
++    }
++}
++
++fn is_pipe(fh: Bptr) -> bool {
++    let mut name = [0u8; 256];
++    let (buf, len) = (name.as_mut_ptr(), name.len() as i32);
++    let ok = unsafe { call!(DOSBase, 68, fn(Bptr, *mut u8, i32) -> i32, fh, buf, len) };
++    ok != 0 && name[..5].eq_ignore_ascii_case(b"PIPE:")
++}
++
++/// The child's streams. A pipe has one reader and one writer, so the child's
++/// end moves to the child, and the descriptor here is left with `NIL:`.
++fn streams(theirs: &ChildPipes) -> io::Result<[Handle; 3]> {
++    let stdio = [&theirs.stdin, &theirs.stdout, &theirs.stderr];
++    let mut handles: [Bptr; 3] = [ptr::null_mut(); 3];
++    for i in 0..3 {
++        let fd = match stdio[i] {
++            ChildStdio::Null => continue,
++            stdio => stdio.fd().unwrap_or(i as c_int),
++        };
++        let mut handle: c_long = 0;
++        if unsafe { __get_default_file(fd, &mut handle) } == 0 {
++            handles[i] = ptr::with_exposed_provenance_mut(handle as usize);
++        }
++    }
++
++    let stream = |i: usize| -> io::Result<Handle> {
++        let mode = if i == 0 { MODE_OLDFILE } else { MODE_NEWFILE };
++        let fh = handles[i];
++        if fh.is_null() {
++            return Handle::open(c"NIL:", mode);
++        }
++        if !matches!(stdio[i], ChildStdio::Inherit) && is_pipe(fh) {
++            let new = Handle::open(c"NIL:", mode)?;
++            let (from, to) = (baddr(fh).cast::<FileHandle>(), baddr(new.fh).cast::<FileHandle>());
++            unsafe {
++                mem::swap(&mut (*from).port, &mut (*to).port);
++                mem::swap(&mut (*from).key, &mut (*to).key);
++            }
++            return Ok(new);
++        }
++        Ok(Handle::duplicate(fh).unwrap_or(Handle { fh, owned: false }))
++    };
++    let (stdin, stdout) = (stream(0)?, stream(1)?);
++    let stderr = if handles[2] == handles[1] && !handles[2].is_null() {
++        Handle { fh: stdout.fh, owned: false }
++    } else {
++        stream(2)?
++    };
++    Ok([stdin, stdout, stderr])
++}
++
++////////////////////////////////////////////////////////////////////////////////
++// Command
++////////////////////////////////////////////////////////////////////////////////
++
++#[repr(C)]
++struct TagItem {
++    tag: u32,
++    data: usize,
++}
++
++/// dos/dostags.h: NP_Dummy is TAG_USER + 1000
++const fn np(tag: u32, data: usize) -> TagItem {
++    TagItem { tag: (1 << 31) + 1000 + tag, data }
++}
++
++impl Command {
++    pub fn spawn(
++        &mut self,
++        default: Stdio,
++        needs_stdin: bool,
++    ) -> io::Result<(Process, StdioPipes)> {
++        if self.saw_nul() {
++            return Err(io::const_error!(
++                io::ErrorKind::InvalidInput,
++                "nul byte found in provided data",
++            ));
++        }
++        if cfg!(any(target_arch = "m68k", target_arch = "x86"))
++            || self.get_uid().is_some()
++            || self.get_gid().is_some()
++            || self.get_groups().is_some()
++            || self.get_chroot().is_some()
++            || !self.get_closures().is_empty()
++        {
++            return Err(io::const_error!(
++                io::ErrorKind::Unsupported,
++                "uid, gid, groups, chroot and pre_exec are not supported on AROS",
++            ));
++        }
++
++        let env: Vec<_> = self
++            .get_resolved_envs()
++            .filter_map(|(k, v)| {
++                Some((CString::new(k.into_vec()).ok()?, CString::new(v.into_vec()).ok()?))
++            })
++            .collect();
++        let path = env.iter().find(|(name, _)| name.as_c_str() == c"PATH");
++        let path = path.map(|(_, value)| OsStr::from_bytes(value.to_bytes()));
++        let (segments, file) = load(self.get_program_cstr(), path)?;
++
++        let dir = match self.get_cwd() {
++            Some(dir) => {
++                let dos = crate::sys::path::to_dos_path(dir.to_bytes());
++                Lock::new(&dos.map_or_else(|| Ok(dir.to_owned()), CString::new)?)?
++            }
++            None => Lock::new(c"")?,
++        };
++        // the child's PROGDIR:
++        let home = Lock::new(&file)
++            .map(|lock| Lock(unsafe { call!(DOSBase, 35, fn(Bptr) -> Bptr, lock.0) }))?;
++        let program = self.get_program_cstr();
++        let name = self.get_argv().iter().next().filter(|&arg0| arg0 != program).unwrap_or(&file);
++        let args = command_line(self.get_argv());
++
++        let (ours, theirs) = self.setup_io(default, needs_stdin)?;
++        let handles = streams(&theirs)?;
++        let child = Arc::new(Child {
++            lock: sys_sync::Mutex::new(),
++            process: AtomicPtr::new(ptr::null_mut()),
++            code: AtomicU32::new(0),
++            ended: AtomicU32::new(0),
++            borrows: !handles[0].owned
++                || !handles[1].owned
++                || !(handles[2].owned || handles[2].fh == handles[1].fh),
++        });
++
++        let variables = Variables::replace(&env)?;
++        let tags = [
++            np(1, segments.0.expose_provenance()),
++            np(4, handles[0].fh.expose_provenance()),
++            np(5, handles[1].fh.expose_provenance()),
++            np(6, handles[0].owned as usize),
++            np(7, handles[1].owned as usize),
++            np(8, handles[2].fh.expose_provenance()),
++            np(9, handles[2].owned as usize),
++            np(10, dir.0.expose_provenance()),
++            np(11, thread::DEFAULT_MIN_STACK_SIZE),
++            np(12, name.as_ptr().expose_provenance()),
++            np(16, home.0.expose_provenance()),
++            np(18, 1), // NP_Cli
++            np(19, copy_command_path().expose_provenance()),
++            np(21, args.as_ptr().expose_provenance()),
++            np(24, (child_ended as *const ()).expose_provenance()),
++            np(25, Arc::as_ptr(&child).expose_provenance()),
++            TagItem { tag: 0, data: 0 },
++        ];
++        // The child can end at once; it waits for the lock in child_ended().
++        child.lock.lock();
++        let process =
++            unsafe { call!(DOSBase, 83, fn(*const TagItem) -> *mut c_void, tags.as_ptr()) };
++        child.process.store(process, Relaxed);
++        unsafe { child.lock.unlock() };
++        drop(variables);
++        if process.is_null() {
++            return Err(io_err());
++        }
++        // The child frees them
++        mem::forget((segments, handles, dir, home));
++
++        register(child.clone());
++        Ok((Process { child, id: process.addr() as u32 }, ours))
++    }
++
++    pub fn exec(&mut self, default: Stdio) -> io::Error {
++        match self.spawn(default, true).and_then(|(mut child, _)| child.wait()) {
++            Ok(status) => crate::sys::exit::exit(status.code().unwrap_or(1)),
++            Err(e) => e,
++        }
++    }
++}
++
++////////////////////////////////////////////////////////////////////////////////
++// Processes
++////////////////////////////////////////////////////////////////////////////////
++
++struct Child {
++    /// Held while the process is used: it is gone soon after child_ended().
++    lock: sys_sync::Mutex,
++    process: AtomicPtr<c_void>,
++    code: AtomicU32,
++    /// A futex, 1 once the child has ended.
++    ended: Atomic<u32>,
++    /// It uses file handles of this program.
++    borrows: bool,
++}
++
++/// Runs in the child's process, which has no C library any more: no memory can
++/// be allocated or freed here. `child` can be gone once `ended` is set.
++unsafe extern "C" fn child_ended(result: usize, child: *const Child) {
++    unsafe {
++        let ended = &raw const (*child).ended;
++        (*child).lock.lock();
++        (*child).process.store(ptr::null_mut(), Relaxed);
++        (*child).code.store(result as u32, Relaxed);
++        (*child).lock.unlock();
++        (*ended).store(1, Release);
++        futex_wake_all(&*ended);
++    }
++}
++
++impl Child {
++    fn wait(&self) {
++        while self.ended.load(Acquire) == 0 {
++            futex_wait(&self.ended, 0, None);
++        }
++    }
++
++    /// Lets the child run on without this program: it will not call
++    /// child_ended(). Called with the lock held.
++    unsafe fn abandon(&self) -> bool {
++        let process = self.process.load(Relaxed).cast::<usize>();
++        // pr_ExitCode and pr_ExitData, one after the other in struct Process
++        let ours = ((child_ended as *const ()).expose_provenance(), ptr::from_ref(self).addr());
++        for i in 0..128 {
++            unsafe {
++                let field = process.add(i);
++                if (field.read_volatile(), field.add(1).read_volatile()) == ours {
++                    field.write_volatile(0);
++                    return true;
++                }
++            }
++        }
++        false
++    }
++}
++
++/// The children that can still call child_ended().
++static CHILDREN: Mutex<Vec<Arc<Child>>> = Mutex::new(Vec::new());
++
++fn register(child: Arc<Child>) {
++    static HOOKED: AtomicBool = AtomicBool::new(false);
++    if !HOOKED.swap(true, Relaxed) {
++        unsafe { libc::atexit(leave_children) };
++    }
++    let mut children = CHILDREN.lock().unwrap_or_else(|e| e.into_inner());
++    children.retain(|c| c.ended.load(Acquire) == 0);
++    children.push(child);
++}
++
++/// The code and memory of this program are gone after it ended, so no child
++/// may use them any more.
++extern "C" fn leave_children() {
++    let children = mem::take(&mut *CHILDREN.lock().unwrap_or_else(|e| e.into_inner()));
++    for child in &children {
++        child.lock.lock();
++        let running = !child.process.load(Relaxed).is_null();
++        let abandoned = running && !child.borrows && unsafe { child.abandon() };
++        unsafe { child.lock.unlock() };
++        if !abandoned {
++            child.wait();
++        }
++    }
++    if !children.is_empty() {
++        // for a child that is just leaving child_ended()
++        crate::thread::sleep(Duration::from_millis(40));
++    }
++    mem::forget(children);
++}
++
++pub struct Process {
++    child: Arc<Child>,
++    id: u32,
++}
++
++impl Process {
++    pub fn id(&self) -> u32 {
++        self.id
++    }
++
++    pub fn kill(&mut self) -> io::Result<()> {
++        self.send_signal(libc::SIGKILL)
++    }
++
++    /// The signals that end a process are all Ctrl-C, which a program can
++    /// ignore: AROS cannot end one safely.
++    pub(crate) fn send_signal(&self, signal: i32) -> io::Result<()> {
++        let break_signal = match signal {
++            0 => 0,
++            libc::SIGHUP | libc::SIGINT | libc::SIGQUIT | libc::SIGKILL | libc::SIGTERM => {
++                SIGBREAKF_CTRL_C
++            }
++            _ => return Err(io::Error::from_raw_os_error(libc::EINVAL)),
++        };
++        self.child.lock.lock();
++        let process = self.child.process.load(Relaxed);
++        if !process.is_null() {
++            unsafe { call!(SysBase, 54, fn(*mut c_void, u32) -> (), process, break_signal) };
++        }
++        unsafe { self.child.lock.unlock() };
++        Ok(())
++    }
++
++    pub(crate) fn send_process_group_signal(&self, _signal: i32) -> io::Result<()> {
++        Err(io::const_error!(io::ErrorKind::Unsupported, "AROS has no process groups"))
++    }
++
++    pub fn wait(&mut self) -> io::Result<ExitStatus> {
++        self.child.wait();
++        Ok(self.status())
++    }
++
++    pub fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
++        Ok((self.child.ended.load(Acquire) != 0).then(|| self.status()))
++    }
++
++    fn status(&self) -> ExitStatus {
++        ExitStatus(((self.child.code.load(Relaxed) & 0xff) << 8) as c_int)
++    }
++}
++
++/// A Unix wait status, though it only ever holds an exit code.
++#[derive(PartialEq, Eq, Clone, Copy, Default)]
++pub struct ExitStatus(c_int);
++
++impl fmt::Debug for ExitStatus {
++    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++        f.debug_tuple("unix_wait_status").field(&self.0).finish()
++    }
++}
++
++impl ExitStatus {
++    pub fn exit_ok(&self) -> Result<(), ExitStatusError> {
++        match NonZero::try_from(self.0) {
++            Ok(failure) => Err(ExitStatusError(failure)),
++            Err(_) => Ok(()),
++        }
++    }
++
++    pub fn code(&self) -> Option<i32> {
++        libc::WIFEXITED(self.0).then(|| libc::WEXITSTATUS(self.0))
++    }
++
++    pub fn signal(&self) -> Option<i32> {
++        libc::WIFSIGNALED(self.0).then(|| libc::WTERMSIG(self.0))
++    }
++
++    pub fn core_dumped(&self) -> bool {
++        libc::WIFSIGNALED(self.0) && libc::WCOREDUMP(self.0)
++    }
++
++    pub fn stopped_signal(&self) -> Option<i32> {
++        libc::WIFSTOPPED(self.0).then(|| libc::WSTOPSIG(self.0))
++    }
++
++    pub fn continued(&self) -> bool {
++        false
++    }
++
++    pub fn into_raw(&self) -> c_int {
++        self.0
++    }
++}
++
++impl From<c_int> for ExitStatus {
++    fn from(status: c_int) -> ExitStatus {
++        ExitStatus(status)
++    }
++}
++
++impl fmt::Display for ExitStatus {
++    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++        match (self.code(), self.signal()) {
++            (Some(code), _) => write!(f, "exit status: {code}"),
++            (_, Some(signal)) => write!(f, "signal: {signal}"),
++            _ => write!(f, "unrecognised wait status: {:#x}", self.0),
++        }
++    }
++}
++
++#[derive(PartialEq, Eq, Clone, Copy)]
++pub struct ExitStatusError(NonZero<c_int>);
++
++impl Into<ExitStatus> for ExitStatusError {
++    fn into(self) -> ExitStatus {
++        ExitStatus(self.0.into())
++    }
++}
++
++impl fmt::Debug for ExitStatusError {
++    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++        f.debug_tuple("unix_wait_status").field(&self.0).finish()
++    }
++}
++
++impl ExitStatusError {
++    pub fn code(self) -> Option<NonZero<i32>> {
++        ExitStatus(self.0.into()).code().and_then(NonZero::new)
++    }
++}
+diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/library/std/src/sys/process/unix/common.rs rustc-1.98.1-src/library/std/src/sys/process/unix/common.rs
+--- rustc-1.98.1-src.orig/library/std/src/sys/process/unix/common.rs	2026-09-01 06:56:03.000000000 +0000
++++ rustc-1.98.1-src/library/std/src/sys/process/unix/common.rs	2026-12-28 15:41:37.182000000 +0000
+@@ -12,7 +12,7 @@
+ use crate::process::StdioPipes;
+ use crate::sys::fd::FileDesc;
+ use crate::sys::fs::File;
+-#[cfg(not(target_os = "fuchsia"))]
++#[cfg(not(any(target_os = "fuchsia", target_os = "aros")))]
+ use crate::sys::fs::OpenOptions;
+ use crate::sys::pipe::pipe;
+ use crate::sys::process::env::{CommandEnv, CommandEnvs, CommandResolvedEnvs};
+@@ -25,6 +25,9 @@
+     target_os = "fuchsia" => {
+         // fuchsia doesn't have /dev/null
+     }
++    target_os = "aros" => {
++        // ChildStdio::Null becomes a NIL: handle in aros.rs
++    }
+     target_os = "vxworks" => {
+         const DEV_NULL: &CStr = c"/null";
+     }
+@@ -121,7 +124,7 @@
+ 
+     // On Fuchsia, null stdio is the default, so we simply don't specify
+     // any actions at the time of spawning.
+-    #[cfg(target_os = "fuchsia")]
++    #[cfg(any(target_os = "fuchsia", target_os = "aros"))]
+     Null,
+ }
+ 
+@@ -427,7 +430,7 @@
+                 Ok((ChildStdio::Owned(theirs), Some(ours)))
+             }
+ 
+-            #[cfg(not(target_os = "fuchsia"))]
++            #[cfg(not(any(target_os = "fuchsia", target_os = "aros")))]
+             Stdio::Null => {
+                 let mut opts = OpenOptions::new();
+                 opts.read(readable);
+@@ -436,7 +439,7 @@
+                 Ok((ChildStdio::Owned(fd.into_inner()), None))
+             }
+ 
+-            #[cfg(target_os = "fuchsia")]
++            #[cfg(any(target_os = "fuchsia", target_os = "aros"))]
+             Stdio::Null => Ok((ChildStdio::Null, None)),
+         }
+     }
+@@ -483,7 +486,7 @@
+             ChildStdio::Explicit(fd) => Some(fd),
+             ChildStdio::Owned(ref fd) => Some(fd.as_raw_fd()),
+ 
+-            #[cfg(target_os = "fuchsia")]
++            #[cfg(any(target_os = "fuchsia", target_os = "aros"))]
+             ChildStdio::Null => None,
+         }
+     }
+@@ -639,6 +642,15 @@
+     err: ChildPipe,
+     stderr: &mut Vec<u8>,
+ ) -> io::Result<()> {
++    // AROS cannot poll pipes
++    if cfg!(target_os = "aros") {
++        return crate::thread::scope(|scope| {
++            let reader = scope.spawn(|| err.read_to_end(stderr));
++            out.read_to_end(stdout)?;
++            reader.join().unwrap().map(drop)
++        });
++    }
++
+     // Set both pipes into nonblocking mode as we're gonna be reading from both
+     // in the `select` loop below, and we wouldn't want one to block the other!
+     out.set_nonblocking(true)?;
+diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/library/std/src/sys/process/unix/mod.rs rustc-1.98.1-src/library/std/src/sys/process/unix/mod.rs
+--- rustc-1.98.1-src.orig/library/std/src/sys/process/unix/mod.rs	2026-09-01 06:56:03.000000000 +0000
++++ rustc-1.98.1-src/library/std/src/sys/process/unix/mod.rs	2026-12-28 15:40:36.309826000 +0000
+@@ -6,6 +6,10 @@
+         mod fuchsia;
+         use fuchsia as imp;
+     }
++    target_os = "aros" => {
++        mod aros;
++        use aros as imp;
++    }
+     target_os = "vxworks" => {
+         mod vxworks;
+         use vxworks as imp;
+@@ -24,6 +28,8 @@
+ #[cfg(target_os = "linux")]
+ mod pidfd;
+ 
++#[cfg(target_os = "aros")]
++pub use imp::init;
+ pub use imp::{ExitStatus, ExitStatusError, Process};
+ #[cfg(target_os = "linux")]
+ pub use pidfd::PidFd;
 diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/library/std/src/sys/random/mod.rs rustc-1.98.1-src/library/std/src/sys/random/mod.rs
 --- rustc-1.98.1-src.orig/library/std/src/sys/random/mod.rs	2026-09-01 06:56:03.000000000 +0000
 +++ rustc-1.98.1-src/library/std/src/sys/random/mod.rs	2026-09-14 11:47:36.286119902 +0000
@@ -1267,7 +2146,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
          pub use futex::Parker;
 diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/library/std/src/sys/thread/unix.rs rustc-1.98.1-src/library/std/src/sys/thread/unix.rs
 --- rustc-1.98.1-src.orig/library/std/src/sys/thread/unix.rs	2026-09-01 06:56:03.000000000 +0000
-+++ rustc-1.98.1-src/library/std/src/sys/thread/unix.rs	2026-10-17 10:49:30.483414406 +0000
++++ rustc-1.98.1-src/library/std/src/sys/thread/unix.rs	2026-12-28 20:52:09.548883000 +0000
 @@ -162,6 +162,7 @@
              target_os = "cygwin",
              target_os = "redox",
@@ -1286,6 +2165,29 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
  ))]
  pub fn set_name(name: &CStr) {
      unsafe {
+@@ -532,8 +534,21 @@
+     debug_assert_eq!(res, libc::OK);
+ }
+ 
+-#[cfg(not(target_os = "espidf"))]
++// nanosleep() would keep the program from ending until the time is up.
++#[cfg(all(target_os = "aros", not(any(target_arch = "m68k", target_arch = "x86"))))]
+ pub fn sleep(dur: Duration) {
++    let start = crate::time::Instant::now();
++    let never = crate::sync::atomic::AtomicU32::new(0);
++    while let Some(left) = dur.checked_sub(start.elapsed()).filter(|d| !d.is_zero()) {
++        crate::sys::futex::futex_wait(&never, 0, Some(left));
++    }
++}
++
++#[cfg(not(any(
++    target_os = "espidf",
++    all(target_os = "aros", not(any(target_arch = "m68k", target_arch = "x86")))
++)))]
++pub fn sleep(dur: Duration) {
+     cfg_select! {
+         // Any unix that has clock_nanosleep
+         // If this list changes update the MIRI chock_nanosleep shim
 diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/library/unwind/src/lib.rs rustc-1.98.1-src/library/unwind/src/lib.rs
 --- rustc-1.98.1-src.orig/library/unwind/src/lib.rs	2026-09-01 06:56:03.000000000 +0000
 +++ rustc-1.98.1-src/library/unwind/src/lib.rs	2026-09-14 11:39:18.537113765 +0000
@@ -1352,8 +2254,8 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
          // pub(crate) use hermit_abi::*;
 diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/vendor/libc-0.2.185/src/unix/aros/futex.rs rustc-1.98.1-src/vendor/libc-0.2.185/src/unix/aros/futex.rs
 --- rustc-1.98.1-src.orig/vendor/libc-0.2.185/src/unix/aros/futex.rs	1970-01-01 00:00:00.000000000 +0000
-+++ rustc-1.98.1-src/vendor/libc-0.2.185/src/unix/aros/futex.rs	2026-12-18 09:40:22.000000000 +0000
-@@ -0,0 +1,373 @@
++++ rustc-1.98.1-src/vendor/libc-0.2.185/src/unix/aros/futex.rs	2026-12-28 20:55:16.545344000 +0000
+@@ -0,0 +1,394 @@
 +//! Futexes for std's locks, which AROS does not have: a waiter queues itself
 +//! under the futex address in a fixed hash table and waits for an exec
 +//! signal it allocated for the wait. A timeout is a timer.device request on
@@ -1378,6 +2280,14 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +    imp::wait(addr, expected, timeout)
 +}
 +
++/// The signal that ends the calling thread's waits: `pthread_cancel()` sends
++/// CTRL-C, and the program's exit cancels every thread. None (0) for a task
++/// that is not a pthread, whose CTRL-C comes from the user.
++pub(super) unsafe fn cancel_signal() -> u32 {
++    let id = pthread_self();
++    if id != 0 && id < PTHREAD_THREADS_MAX as pthread_t { 1 << 12 } else { 0 }
++}
++
 +/// Wakes up to `count` waiters on `addr`, the longest waiting first, and
 +/// returns how many there were.
 +pub unsafe fn aros_futex_wake(addr: *const u32, count: u32) -> u32 {
@@ -1390,6 +2300,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +
 +    pub unsafe fn wait(addr: *const u32, expected: u32, _timeout: Option<Duration>) -> bool {
 +        if (*(addr as *const AtomicU32)).load(Ordering::Relaxed) == expected {
++            pthread_testcancel();
 +            sched_yield();
 +        }
 +        true
@@ -1635,6 +2546,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +            None => None,
 +        };
 +
++        pthread_testcancel();
 +        let sig = alloc_signal();
 +        if sig < 0 {
 +            // no free signal: report a spurious wake-up
@@ -1676,11 +2588,13 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +            exec!(77, fn(*mut TimeRequest) -> (), &mut tr);
 +        }
 +        let timed = template.is_some();
++        let cancel = cancel_signal();
++        let mut cancelled = false;
 +
 +        // the waker sets `woken` and signals under the bucket lock, so the
 +        // waiter only looks at it there
 +        let woken = loop {
-+            wait_signals(mask);
++            cancelled |= wait_signals(mask | cancel) & cancel != 0;
 +            b.lock();
 +            if (*w).woken {
 +                b.unlock();
@@ -1691,6 +2605,11 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +                b.remove(w);
 +                b.unlock();
 +                break false;
++            }
++            if cancelled {
++                b.remove(w);
++                b.unlock();
++                break true;
 +            }
 +            b.unlock();
 +        };
@@ -1705,6 +2624,10 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +        // a wake-up and a timeout may both have signalled
 +        set_signal(0, mask);
 +        free_signal(sig);
++        if cancelled {
++            // does not return if the thread was cancelled
++            pthread_testcancel();
++        }
 +        woken
 +    }
 +
@@ -1925,7 +2848,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +}
 diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/vendor/libc-0.2.185/src/unix/aros/mod.rs rustc-1.98.1-src/vendor/libc-0.2.185/src/unix/aros/mod.rs
 --- rustc-1.98.1-src.orig/vendor/libc-0.2.185/src/unix/aros/mod.rs	1970-01-01 00:00:00.000000000 +0000
-+++ rustc-1.98.1-src/vendor/libc-0.2.185/src/unix/aros/mod.rs	2026-12-18 09:40:22.000000000 +0000
++++ rustc-1.98.1-src/vendor/libc-0.2.185/src/unix/aros/mod.rs	2026-12-28 20:51:17.464770000 +0000
 @@ -0,0 +1,1177 @@
 +//! Bindings for the AROS C library (posixc.library / stdc.library) and
 +//! pthread.library, as shipped in the AROS SDK.
@@ -2029,7 +2952,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +    }
 +
 +    pub struct fd_set {
-+        pub fds_bits: [i32; 2],
++        pub fds_bits: [i32; 32],
 +    }
 +
 +    pub struct passwd {
@@ -2285,7 +3208,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +pub const AF_UNSPEC: c_int = 0;
 +pub const AF_UNIX: c_int = 1;
 +pub const AF_INET: c_int = 2;
-+pub const AF_INET6: c_int = 24;
++pub const AF_INET6: c_int = 28;
 +pub const SOCK_STREAM: c_int = 1;
 +pub const SOCK_DGRAM: c_int = 2;
 +pub const SOCK_RAW: c_int = 3;
@@ -2295,7 +3218,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +pub const SHUT_WR: c_int = 1;
 +pub const SHUT_RDWR: c_int = 2;
 +
-+pub const RLIMIT_NOFILE: c_int = 8;
++pub const RLIMIT_NOFILE: c_int = 4;
 +pub const RLIM_INFINITY: rlim_t = !0;
 +
 +pub const POLLIN: c_short = 0x1;
@@ -2550,7 +3473,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +
 +// limits
 +pub const BUFSIZ: c_int = 1024;
-+pub const FD_SETSIZE: c_int = 64;
++pub const FD_SETSIZE: c_int = 1024;
 +pub const FILENAME_MAX: c_int = 256;
 +pub const IOV_MAX: c_int = 16;
 +pub const L_tmpnam: c_int = 256;
@@ -2882,15 +3805,15 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +pub const IP_ADD_MEMBERSHIP: c_int = 12;
 +pub const IP_DROP_MEMBERSHIP: c_int = 13;
 +pub const IPV6_MULTICAST_LOOP: c_int = 11;
-+pub const IPV6_V6ONLY: c_int = 27;
++pub const IPV6_V6ONLY: c_int = 26;
 +pub const IPV6_JOIN_GROUP: c_int = 12;
 +pub const IPV6_LEAVE_GROUP: c_int = 13;
-+pub const MSG_NOSIGNAL: c_int = 0x400;
++pub const MSG_NOSIGNAL: c_int = 0x20000;
 +pub const EAI_SYSTEM: c_int = 11;
 +pub const AI_PASSIVE: c_int = 1;
 +pub const AI_CANONNAME: c_int = 2;
 +pub const AI_NUMERICHOST: c_int = 4;
-+pub const AI_NUMERICSERV: c_int = 0x10;
++pub const AI_NUMERICSERV: c_int = 8;
 +pub const AI_ADDRCONFIG: c_int = 0x400;
 +pub const AI_V4MAPPED: c_int = 0x800;
 +pub const AI_ALL: c_int = 0x100;
@@ -3106,8 +4029,8 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +}
 diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.orig/vendor/libc-0.2.185/src/unix/aros/net.rs rustc-1.98.1-src/vendor/libc-0.2.185/src/unix/aros/net.rs
 --- rustc-1.98.1-src.orig/vendor/libc-0.2.185/src/unix/aros/net.rs	1970-01-01 00:00:00.000000000 +0000
-+++ rustc-1.98.1-src/vendor/libc-0.2.185/src/unix/aros/net.rs	2026-11-06 03:00:00.000000000 +0000
-@@ -0,0 +1,1015 @@
++++ rustc-1.98.1-src/vendor/libc-0.2.185/src/unix/aros/net.rs	2026-12-28 20:55:16.545559000 +0000
+@@ -0,0 +1,1030 @@
 +//! Sockets, `poll()` and name resolution through bsdsocket.library.
 +//!
 +//! A program uses one bsdsocket base from all of its threads: the first
@@ -3308,6 +4231,8 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +            }
 +            TASK_BASE_PER_THREAD => return thread_base(),
 +            TASK_BASE_CLOSED => {
++                // the program is ending: a thread that retries must end too
++                pthread_testcancel();
 +                *__stdc_geterrnoptr() = ENETDOWN;
 +                return ptr::null_mut();
 +            }
@@ -3775,6 +4700,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +            }
 +        }
 +    }
++    pthread_testcancel();
 +    let signals = if sigmask.is_null() { 0 } else { *sigmask };
 +    if maxfd < 0 && (signals == 0 || base.is_null()) {
 +        if signals != 0 {
@@ -3788,6 +4714,7 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +        if ready == 0 && timeout != 0 {
 +            loop {
 +                usleep(if timeout < 0 { 1_000_000 } else { timeout as c_uint * 1000 });
++                pthread_testcancel();
 +                if timeout >= 0 {
 +                    break;
 +                }
@@ -3825,10 +4752,21 @@ diff -ruN -x build -x bootstrap.toml -x '*.orig' -x '*.rej' rustc-1.98.1-src.ori
 +        &mut tv as *mut timeval
 +    };
 +    let (r, w, e) = (sets.set(0), sets.set(1), sets.set(2));
++    let cancel = super::futex::cancel_signal() & !signals;
++    let mut wake = signals | cancel;
 +    // WaitSelect(), LVO 21; it leaves in the mask the signals that came
 +    let n = libcall!(base, 21,
 +        fn(c_int, *mut u32, *mut u32, *mut u32, *mut timeval, *mut u32) -> c_int,
-+        maxfd + 1, r, w, e, tvp, sigmask);
++        maxfd + 1, r, w, e, tvp, &mut wake);
++    // does not return if the thread was cancelled
++    pthread_testcancel();
++    if n >= 0 && wake & cancel != 0 {
++        *__stdc_geterrnoptr() = EINTR;
++        return -1;
++    }
++    if !sigmask.is_null() {
++        *sigmask = wake;
++    }
 +    if n < 0 {
 +        return -1;
 +    }

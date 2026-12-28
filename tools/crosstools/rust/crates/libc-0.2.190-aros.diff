@@ -33,7 +33,7 @@ diff -ruN -x .cargo-checksum.json -x Cargo.toml.orig -x .cargo_vcs_info.json -x 
          pub(crate) use helenos::*;
 diff -ruN -x .cargo-checksum.json -x Cargo.toml.orig -x .cargo_vcs_info.json -x target -x Cargo.lock a/src/unix/aros/mod.rs b/src/unix/aros/mod.rs
 --- a/src/unix/aros/mod.rs	1970-01-01 01:00:00.000000000 +0100
-+++ b/src/unix/aros/mod.rs	2026-12-06 12:47:18.846568754 +0000
++++ b/src/unix/aros/mod.rs	2026-12-28 20:52:38 +0000
 @@ -0,0 +1,1164 @@
 +//! Bindings for the AROS C library (posixc.library / stdc.library) and
 +//! pthread.library, as shipped in the AROS SDK.
@@ -137,7 +137,7 @@ diff -ruN -x .cargo-checksum.json -x Cargo.toml.orig -x .cargo_vcs_info.json -x 
 +    }
 +
 +    pub struct fd_set {
-+        pub fds_bits: [i32; 2],
++        pub fds_bits: [i32; 32],
 +    }
 +
 +    pub struct passwd {
@@ -393,7 +393,7 @@ diff -ruN -x .cargo-checksum.json -x Cargo.toml.orig -x .cargo_vcs_info.json -x 
 +pub const AF_UNSPEC: c_int = 0;
 +pub const AF_UNIX: c_int = 1;
 +pub const AF_INET: c_int = 2;
-+pub const AF_INET6: c_int = 24;
++pub const AF_INET6: c_int = 28;
 +pub const SOCK_STREAM: c_int = 1;
 +pub const SOCK_DGRAM: c_int = 2;
 +pub const SOCK_RAW: c_int = 3;
@@ -404,7 +404,7 @@ diff -ruN -x .cargo-checksum.json -x Cargo.toml.orig -x .cargo_vcs_info.json -x 
 +pub const SHUT_WR: c_int = 1;
 +pub const SHUT_RDWR: c_int = 2;
 +
-+pub const RLIMIT_NOFILE: c_int = 8;
++pub const RLIMIT_NOFILE: c_int = 4;
 +pub const RLIM_INFINITY: rlim_t = !0;
 +
 +pub const POLLIN: c_short = 0x1;
@@ -659,7 +659,7 @@ diff -ruN -x .cargo-checksum.json -x Cargo.toml.orig -x .cargo_vcs_info.json -x 
 +
 +// limits
 +pub const BUFSIZ: c_int = 1024;
-+pub const FD_SETSIZE: c_int = 64;
++pub const FD_SETSIZE: c_int = 1024;
 +pub const FILENAME_MAX: c_int = 256;
 +pub const IOV_MAX: c_int = 16;
 +pub const L_tmpnam: c_int = 256;
@@ -998,10 +998,10 @@ diff -ruN -x .cargo-checksum.json -x Cargo.toml.orig -x .cargo_vcs_info.json -x 
 +pub const IP_ADD_MEMBERSHIP: c_int = 12;
 +pub const IP_DROP_MEMBERSHIP: c_int = 13;
 +pub const IPV6_MULTICAST_LOOP: c_int = 11;
-+pub const IPV6_V6ONLY: c_int = 27;
++pub const IPV6_V6ONLY: c_int = 26;
 +pub const IPV6_JOIN_GROUP: c_int = 12;
 +pub const IPV6_LEAVE_GROUP: c_int = 13;
-+pub const MSG_NOSIGNAL: c_int = 0x400;
++pub const MSG_NOSIGNAL: c_int = 0x20000;
 +pub const EAI_SYSTEM: c_int = 11;
 +pub const FIOCLEX: c_ulong = 0x20006601;
 +pub const FIONCLEX: c_ulong = 0x20006602;
@@ -1028,8 +1028,8 @@ diff -ruN -x .cargo-checksum.json -x Cargo.toml.orig -x .cargo_vcs_info.json -x 
 +pub const IP_HDRINCL: c_int = 2;
 +pub const IP_RECVTOS: c_int = 68;
 +pub const IP_MULTICAST_IF: c_int = 9;
-+pub const IP_ADD_SOURCE_MEMBERSHIP: c_int = 70;
-+pub const IP_DROP_SOURCE_MEMBERSHIP: c_int = 71;
++pub const IP_ADD_SOURCE_MEMBERSHIP: c_int = 25;
++pub const IP_DROP_SOURCE_MEMBERSHIP: c_int = 26;
 +pub const IPV6_UNICAST_HOPS: c_int = 4;
 +pub const IPV6_MULTICAST_IF: c_int = 9;
 +pub const IPV6_MULTICAST_HOPS: c_int = 10;
@@ -1084,7 +1084,7 @@ diff -ruN -x .cargo-checksum.json -x Cargo.toml.orig -x .cargo_vcs_info.json -x 
 +pub const AI_PASSIVE: c_int = 1;
 +pub const AI_CANONNAME: c_int = 2;
 +pub const AI_NUMERICHOST: c_int = 4;
-+pub const AI_NUMERICSERV: c_int = 0x10;
++pub const AI_NUMERICSERV: c_int = 8;
 +pub const AI_ADDRCONFIG: c_int = 0x400;
 +pub const AI_V4MAPPED: c_int = 0x800;
 +pub const AI_ALL: c_int = 0x100;

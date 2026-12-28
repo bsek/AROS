@@ -25,9 +25,19 @@ struct aros_pty;
    itself when `command` is NULL or empty. Returns NULL on failure. */
 struct aros_pty *aros_pty_spawn(const char *command, int32_t cols, int32_t rows);
 
+/* The same in directory `dir` and with the local variables `env`: names and
+   values in turn, ending with NULL. Either may be NULL: the directory is then
+   the caller's, as are all variables not in `env`. */
+struct aros_pty *aros_pty_spawn_in(const char *command, const char *dir,
+    const char *const *env, int32_t cols, int32_t rows);
+
 /* Blocks until output is available. Returns the byte count, or 0 once the
    shell has closed every handle and all output was read. */
 int32_t aros_pty_read(struct aros_pty *pty, uint8_t *buf, int32_t len);
+
+/* The return code of `command`, in `code`. Returns 0 while it runs, and
+   always for a shell. Known once aros_pty_read returned 0. */
+int32_t aros_pty_exit_code(struct aros_pty *pty, int32_t *code);
 
 /* Queues UTF-8 terminal input for the console. Never blocks. */
 void aros_pty_write(struct aros_pty *pty, const uint8_t *buf, int32_t len);

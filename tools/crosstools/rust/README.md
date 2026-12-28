@@ -76,7 +76,9 @@ tree, as for the other crosstools.
   defines these symbols; the libc crate in `crates/`, which programs build
   against, declares them. It also has futexes for std only
   (`aros_futex_wait`/`aros_futex_wake`): waiters queue in a hash table and
-  sleep on an exec signal, timeouts go through timer.device.
+  sleep on an exec signal, timeouts go through timer.device. A thread that
+  waits in a futex, `poll()` or `sleep()` takes the CTRL-C of
+  `pthread_cancel()`, with which the program's exit ends its threads.
 * std as a unix-family target: errno through `__stdc_geterrnoptr()`, the
   environment through `__stdcio_get_environptr()`, `arc4random_buf` for
   randomness, `pthread_setname_np` for thread names, `T:` as the temporary
@@ -89,11 +91,24 @@ tree, as for the other crosstools.
   operation, not an exec semaphore), and the platform lists of `sys/fs` and
   `sys/fd` extended for what the AROS C library lacks (`readdir_r`,
   `futimens`, vectored I/O, ...).
+* `std::process` without `fork`
+  (`library/std/src/sys/process/unix/aros.rs`): `LoadSeg()` and
+  `CreateNewProc()` start the program, and `NP_ExitCode` reports its exit
+  code to any thread that waits. A program without a path is looked for in
+  the directories of the variable `PATH` (separated by commas, as in
+  `env::split_paths`), the shell's path and `C:`. A pipe end given to a child moves to it, and a file is
+  opened again for it, so a child can go on when its parent has ended.
 
 ## Known limitations
 
-* `std::process::Command` compiles but fails at run time (there is no
-  `fork`).
+* A child process can only be asked to stop: `Child::kill()` and the signals
+  that end a process send it Ctrl-C, which a program may ignore. There are
+  no process groups, and `pre_exec`, `uid`, `gid`, `groups` and `chroot` are
+  refused. m68k and i386 cannot start programs (see the LVO calls in
+  `aros.rs`).
+* A file given to a child as stdin must be at its start: DOS puts the
+  arguments in the stream's buffer, and the C library's `Flush()` then seeks
+  back by their length.
 * bsdsocket.library accepts calls on a base only from the task that opened
   it, and finds a socket only through the base that holds it: a socket works
   on the thread that created or accepted it, and another thread gets EBADF.

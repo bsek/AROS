@@ -13,6 +13,14 @@ pub struct aros_pty {
 
 extern "C" {
     pub fn aros_pty_spawn(command: *const c_char, cols: i32, rows: i32) -> *mut aros_pty;
+    pub fn aros_pty_spawn_in(
+        command: *const c_char,
+        dir: *const c_char,
+        env: *const *const c_char,
+        cols: i32,
+        rows: i32,
+    ) -> *mut aros_pty;
+    pub fn aros_pty_exit_code(pty: *mut aros_pty, code: *mut i32) -> i32;
     pub fn aros_pty_read(pty: *mut aros_pty, buf: *mut u8, len: i32) -> i32;
     pub fn aros_pty_write(pty: *mut aros_pty, buf: *const u8, len: i32);
     pub fn aros_pty_resize(pty: *mut aros_pty, cols: i32, rows: i32);

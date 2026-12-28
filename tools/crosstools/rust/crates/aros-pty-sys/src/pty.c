@@ -10,6 +10,7 @@
 #include <dos/dos.h>
 #include <dos/dosextens.h>
 #include <dos/dostags.h>
+#include <dos/var.h>
 #include <devices/timer.h>
 #include <proto/exec.h>
 #include <proto/dos.h>
@@ -117,6 +118,14 @@ struct aros_pty {
     ULONG input_mask;
     struct Task *starter;
     ULONG starter_mask;
+
+    /* For the launcher. */
+    STRPTR command;             /* a copy, or NULL for a shell */
+    const char *const *env;     /* gone once the starter goes on */
+    BPTR shell_input;
+    BOOL failed;                /* the shell did not start */
+    BOOL exited;                /* under `lock`, as exit_code */
+    LONG exit_code;
 
     /* The handler's own. */
     LONG usecount;
@@ -345,8 +354,20 @@ static void serve_reads(struct aros_pty *pty)
         struct DosPacket *dp = (struct DosPacket *)node->ln_Name;
 
         if (buffer_size(&pty->ready)) {
+            ULONG len = dp->dp_Arg3;
+
+            /* A line at a time when cooked: the shell forgets the rest of
+               what it read when it runs a command. */
+            if (!pty->raw) {
+                ULONG size = buffer_size(&pty->ready), n = 0;
+
+                while (n < size && pty->ready.data[pty->ready.start + n++] != '\n')
+                    ;
+                if (len > n)
+                    len = n;
+            }
             Remove(node);
-            replypkt(dp, buffer_take(&pty->ready, (UBYTE *)dp->dp_Arg2, dp->dp_Arg3));
+            replypkt(dp, buffer_take(&pty->ready, (UBYTE *)dp->dp_Arg2, len));
         } else if (pty->closing || pty->eof_pending) {
             Remove(node);
             pty->eof_pending = FALSE;
@@ -1277,31 +1298,123 @@ static AROS_PROCH(handler_entry, argstr, argsize, SysBase)
 
 /* --- The terminal side ------------------------------------------------- */
 
+static BOOL has_newline(const UBYTE *s)
+{
+    while (*s && *s != '\n')
+        s++;
+    return *s != 0;
+}
+
+/* Starts the shell from a process of its own, so that the directory and the
+   variables it hands down are not the caller's. For a command it also waits
+   and keeps the return code. */
+static void launcher_run(struct aros_pty *pty)
+{
+    STRPTR command = pty->command;
+    BPTR input = pty->shell_input;
+    BPTR script = BNULL;
+    const char *const *var;
+    LONG rc;
+
+    for (var = pty->env; var && var[0] && var[1]; var += 2)
+        SetVar((CONST_STRPTR)var[0], (CONST_STRPTR)var[1], -1, GVF_LOCAL_ONLY);
+
+    if (command)
+        Signal(pty->starter, pty->starter_mask);
+    else
+        script = Open((CONST_STRPTR)"S:Shell-Startup", MODE_OLDFILE);
+
+    /* Without a command this is a shell for the user, started as NewShell
+       does: not in the background, so it is interactive and prompts, and
+       S:Shell-Startup sets it up. A command runs as a System() call, which
+       ends with the command. */
+    rc = SystemTags(command ? (CONST_STRPTR)command : (CONST_STRPTR)"",
+        SYS_Input,      (IPTR)input,
+        SYS_Output,     BNULL,
+        SYS_Error,      BNULL,
+        SYS_Asynch,     command ? FALSE : TRUE,
+        SYS_Background, command ? TRUE : FALSE,
+        SYS_ScriptInput, (IPTR)script,
+        SYS_UserShell,  TRUE,
+        NP_Name,        (IPTR)"Alacritty Shell",
+        NP_WindowPtr,   (IPTR)NULL,
+        TAG_DONE);
+
+    if (command) {
+        /* The shell has no code for a command it cannot run, only an error.
+           It keeps that error, so with more lines it may be an old one. */
+        if (rc == RETURN_OK && IoErr() && !has_newline(command))
+            rc = RETURN_ERROR;
+        FreeVec(command);
+        ObtainSemaphore(&pty->lock);
+        pty->exit_code = rc;
+        pty->exited = TRUE;
+        ReleaseSemaphore(&pty->lock);
+        /* May end the handler and with it the console. */
+        Close(input);
+        return;
+    }
+
+    /* The shell owns its files only once it runs. */
+    if (rc == -1) {
+        if (script)
+            Close(script);
+        Close(input);
+        pty->failed = TRUE;
+    }
+    Signal(pty->starter, pty->starter_mask);
+}
+
+static AROS_PROCH(launcher_entry, argstr, argsize, SysBase)
+{
+    AROS_PROCFUNC_INIT
+
+    (void)argstr;
+    (void)argsize;
+    launcher_run((struct aros_pty *)FindTask(NULL)->tc_UserData);
+    return 0;
+
+    AROS_PROCFUNC_EXIT
+}
+
 struct aros_pty *aros_pty_spawn(const char *command, int32_t cols, int32_t rows)
+{
+    return aros_pty_spawn_in(command, NULL, NULL, cols, rows);
+}
+
+struct aros_pty *aros_pty_spawn_in(const char *command, const char *dir,
+    const char *const *env, int32_t cols, int32_t rows)
 {
     struct aros_pty *pty = AllocVec(sizeof(*pty), MEMF_ANY | MEMF_CLEAR);
     struct FileHandle *fh = AllocDosObject(DOS_FILEHANDLE, NULL);
-    BPTR script = BNULL;
-    BYTE bit;
-    LONG rc;
+    struct Process *launcher;
+    BPTR lock = BNULL;
+    BYTE bit = -1;
 
-    if (!pty || !fh) {
-        if (fh)
-            FreeDosObject(DOS_FILEHANDLE, fh);
-        FreeVec(pty);
-        return NULL;
+    if (!pty || !fh)
+        goto fail;
+    if (command && *command) {
+        ULONG len = str_len((const UBYTE *)command) + 1;
+
+        pty->command = AllocVec(len, MEMF_ANY);
+        if (!pty->command)
+            goto fail;
+        CopyMem((APTR)command, pty->command, len);
+    }
+    if (dir) {
+        lock = Lock((CONST_STRPTR)dir, SHARED_LOCK);
+        if (!lock)
+            goto fail;
     }
     InitSemaphore(&pty->lock);
     pty->cols = cols;
     pty->rows = rows;
     pty->usecount = 1;
+    pty->env = env;
 
     bit = AllocSignal(-1);
-    if (bit < 0) {
-        FreeDosObject(DOS_FILEHANDLE, fh);
-        FreeVec(pty);
-        return NULL;
-    }
+    if (bit < 0)
+        goto fail;
     pty->starter = FindTask(NULL);
     pty->starter_mask = 1UL << bit;
     SetSignal(0, pty->starter_mask);
@@ -1313,47 +1426,64 @@ struct aros_pty *aros_pty_spawn(const char *command, int32_t cols, int32_t rows)
         TAG_DONE);
     if (pty->handler)
         Wait(pty->starter_mask);
-    FreeSignal(bit);
-
-    if (!pty->handler || !pty->port) {
-        FreeDosObject(DOS_FILEHANDLE, fh);
-        FreeVec(pty);
-        return NULL;
-    }
+    if (!pty->handler || !pty->port)
+        goto fail;
 
     /* The shell's input. Its output and error come from opening "*", which
        newcliproc does on the console task this handle sets. */
     fh->fh_Type = pty->port;
     fh->fh_Arg1 = (SIPTR)pty;
     fh->fh_Interactive = DOSTRUE;
-    /* Without a command this is a shell for the user, started as NewShell
-       does: not in the background, so it is interactive and prompts, and
-       S:Shell-Startup sets it up. A command runs as a System() call, which
-       ends with the command. */
-    if (!(command && *command))
-        script = Open((CONST_STRPTR)"S:Shell-Startup", MODE_OLDFILE);
-    rc = SystemTags((CONST_STRPTR)(command ? command : ""),
-        SYS_Input,      (IPTR)MKBADDR(fh),
-        SYS_Output,     BNULL,
-        SYS_Error,      BNULL,
-        SYS_Asynch,     TRUE,
-        SYS_Background, (command && *command) ? TRUE : FALSE,
-        SYS_ScriptInput, (IPTR)script,
-        SYS_UserShell,  TRUE,
-        NP_Name,        (IPTR)"Alacritty Shell",
+    pty->shell_input = MKBADDR(fh);
+
+    /* The launcher owns the lock, the input and the command from here. */
+    launcher = CreateNewProcTags(
+        NP_Entry,    (IPTR)launcher_entry,
+        NP_Name,     (IPTR)"Alacritty launcher",
+        NP_UserData, (IPTR)pty,
+        lock ? NP_CurrentDir : TAG_IGNORE, (IPTR)lock,
         TAG_DONE);
-    if (rc == -1) {
-        /* The shell owns the script only once it runs. */
-        if (script)
-            Close(script);
+    if (launcher) {
+        Wait(pty->starter_mask);
+    } else {
         /* Ends the handler: this was its only user. */
-        Close(MKBADDR(fh));
+        Close(pty->shell_input);
+        if (lock)
+            UnLock(lock);
+        FreeVec(pty->command);
+        pty->failed = TRUE;
+    }
+    FreeSignal(bit);
+
+    if (pty->failed) {
         aros_pty_close(pty);
         aros_pty_free(pty);
         return NULL;
     }
-
     return pty;
+
+fail:
+    if (bit >= 0)
+        FreeSignal(bit);
+    if (lock)
+        UnLock(lock);
+    if (fh)
+        FreeDosObject(DOS_FILEHANDLE, fh);
+    if (pty)
+        FreeVec(pty->command);
+    FreeVec(pty);
+    return NULL;
+}
+
+int32_t aros_pty_exit_code(struct aros_pty *pty, int32_t *code)
+{
+    int32_t exited;
+
+    ObtainSemaphore(&pty->lock);
+    exited = pty->exited;
+    *code = pty->exit_code;
+    ReleaseSemaphore(&pty->lock);
+    return exited;
 }
 
 int32_t aros_pty_read(struct aros_pty *pty, uint8_t *buf, int32_t len)
