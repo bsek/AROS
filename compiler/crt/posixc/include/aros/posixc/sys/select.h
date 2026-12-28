@@ -21,8 +21,9 @@
 
 #define NBBY            8
 
+/* Descriptor numbers are shared by all programs (fd.library) */
 #ifndef FD_SETSIZE
-#define FD_SETSIZE      64
+#define FD_SETSIZE      1024
 #endif
 
 typedef signed AROS_32BIT_TYPE
