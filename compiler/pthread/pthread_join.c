@@ -49,7 +49,8 @@
         0 after collection. ESRCH if the record is absent or no longer active.
         EINVAL if it is detached, or changes identity/state before collection.
         On failure, value_ptr is not written. Errors are returned directly.
-        Pending enabled cancellation at the entry check exits the caller.
+        Pending enabled cancellation at entry or after collection exits the
+        caller.
 
     NOTES
         Include <pthread.h>; link with pthread. Call from the initial program
@@ -62,10 +63,10 @@
     BUGS
         Self-join is not detected and can block indefinitely. Multiple joiners
         overwrite the single waiter field and can strand earlier callers.
-        Cancellation is checked only before entering the wait loop. The loop
-        waits for SIGBREAKF_CTRL_F, not the CTRL_C cancellation signal, and does
-        not recheck cancellation after waking. This call cannot be relied on
-        as an interruptible wait. It also consumes that task signal.
+        Cancellation is checked only before entering the wait loop and after
+        collection. The loop waits for SIGBREAKF_CTRL_F, not the CTRL_C
+        cancellation signal. This call cannot be relied on as an interruptible
+        wait. It also consumes that task signal.
 
     SEE ALSO
         pthread_create(),
@@ -117,6 +118,9 @@
         *value_ptr = inf->ret;
     memset(inf, 0, sizeof(ThreadInfo));
     ReleaseSemaphore(&thread_sem);
+
+    // the program's exit may have cancelled both threads
+    pthread_testcancel();
 
     return 0;
 }

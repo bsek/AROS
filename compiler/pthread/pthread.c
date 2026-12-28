@@ -2884,6 +2884,7 @@ void __pthread_Exit_Func(void)
 {
     pthread_t i;
     ThreadInfo *inf;
+    BOOL running;
 
     DB2(bug("%s()\n", __FUNCTION__));
 
@@ -2897,21 +2898,31 @@ void __pthread_Exit_Func(void)
     __stdc_set_taskexit(NULL);
 #endif
 
-    // if we don't do this we can easily end up with unloaded code being executed
-    for (i = 1; i < threads_used; i++)
+    // if we don't do this we can easily end up with unloaded code being executed.
+    // Idle workers never return: cancel them, all at once as one may be joining
+    // another. Look again until none is left: a thread not yet cancelled may
+    // have started a new one, also in a slot that was just freed.
+    do
     {
-        inf = threads[i];
-        // idle workers never return: cancel them. A finished thread's task
-        // is gone; thread_sem keeps a running one from finishing meanwhile
+        running = FALSE;
+        // a finished thread's task is gone; thread_sem keeps a running one
+        // from finishing meanwhile
         ObtainSemaphore(&thread_sem);
-        if (inf->task && !inf->finished)
-            pthread_cancel(i);
+        for (i = 1; i < threads_used; i++)
+        {
+            inf = threads[i];
+            if (inf->task && !inf->finished)
+            {
+                pthread_cancel(i);
+                running = TRUE;
+            }
+        }
         ReleaseSemaphore(&thread_sem);
-        // wait for it to end, but leave the join to the program: a thread
-        // still tearing down may be about to join it
-        while (inf->task && !inf->finished)
+        // wait for them to end, but leave the join to the program: a thread
+        // still tearing down may be about to join another
+        if (running)
             Delay(1);
-    }
+    } while (running);
 
     // the main thread's slot stays usable for later exit code
     ObtainSemaphore(&thread_sem);
