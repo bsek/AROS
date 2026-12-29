@@ -1002,6 +1002,20 @@ create_failed:
     return err;
 }
 
+/* Packet reads and writes copy all data before returning. Keep the range
+ * cached, but do not pin it for the lifetime of an idle open file: otherwise
+ * a finite cache imposes a hard limit on simultaneously open files. Directory
+ * handles retain their separate pin until their entry has been consumed. */
+static VOID ReleaseFileDataBlock(struct IOHandle *ioh)
+{
+    if (ioh->block != NULL)
+    {
+        Cache_FreeBlock(ioh->sb->cache, ioh->block);
+        ioh->block = NULL;
+        ioh->data = NULL;
+    }
+}
+
 /*
  * Several handles can be open on one file, each with its own position and
  * its own cached place in the cluster chain. The size and the first cluster
@@ -1051,7 +1065,9 @@ LONG OpRead(struct ExtFileLock *lock, UBYTE *data, ULONG want,
             " adjusted want to %ld bytes\n", want));
     }
 
-    if ((err = ReadFileChunk(&(lock->ioh), lock->pos, want, data, read)) == 0)
+    err = ReadFileChunk(&(lock->ioh), lock->pos, want, data, read);
+    ReleaseFileDataBlock(&lock->ioh);
+    if (err == 0)
     {
         lock->pos += *read;
         D(bug("[fat] read %ld bytes, new file pos is %ld\n", *read,
@@ -1103,8 +1119,9 @@ LONG OpWrite(struct ExtFileLock *lock, UBYTE *data, ULONG want,
         update_entry = TRUE;
     old_pos = lock->pos;
 
-    if ((err = WriteFileChunk(&(lock->ioh), lock->pos, want, data,
-        written)) == 0)
+    err = WriteFileChunk(&(lock->ioh), lock->pos, want, data, written);
+    ReleaseFileDataBlock(&lock->ioh);
+    if (err == 0)
     {
         ULONG size;
 
