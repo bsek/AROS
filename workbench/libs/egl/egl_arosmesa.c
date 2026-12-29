@@ -499,6 +499,11 @@ static void create_configs(_EGLDisplay *dpy)
     _eglSetConfigKey(cfg, EGL_ALPHA_SIZE, 8);
     _eglSetConfigKey(cfg, EGL_DEPTH_SIZE, 24);
     _eglSetConfigKey(cfg, EGL_STENCIL_SIZE, 8);
+    _eglSetConfigKey(cfg, EGL_BUFFER_SIZE, 32);
+    /* Safe on every driver; ANGLE refuses pbuffers above these. */
+    _eglSetConfigKey(cfg, EGL_MAX_PBUFFER_WIDTH, 4096);
+    _eglSetConfigKey(cfg, EGL_MAX_PBUFFER_HEIGHT, 4096);
+    _eglSetConfigKey(cfg, EGL_MAX_PBUFFER_PIXELS, 4096 * 4096);
 
     _eglLinkConfig(cfg);
 }
