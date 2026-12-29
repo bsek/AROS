@@ -132,6 +132,24 @@ struct Task *aarch64_IdleTask[AARCH64_MAXCPUS];
 struct aarch64_CPULoadData aarch64_CPULoad[AARCH64_MAXCPUS];
 #endif
 
+#if defined(__AROSEXEC_SMP__)
+/* Enter with a fresh ABI stack frame. Resuming cpu_Register after replacing
+ * SP_EL0 would read its saved locals and return address from the new stack. */
+static void __attribute__((noreturn)) cpu_RunBootstrap(struct ExecBase *SysBase)
+{
+    Permit();
+    Enable();
+
+    if (Exec_ARMCreateIdleTask(SysBase))
+        ((void (*)(void))SysBase->TaskExitCode)();
+
+    /* An idle-task allocation failure, or an unexpected task-exit return,
+     * must not return through a frame belonging to the old bootstrap stack. */
+    for (;;)
+        asm volatile("wfi");
+}
+#endif
+
 void cpu_Register()
 {
     uint64_t tmp;
@@ -211,33 +229,16 @@ void cpu_Register()
     uint64_t bs_stack = (uint64_t)__tls->ThisTask->tc_SPUpper;
     asm volatile(
         "msr    sp_el0, %[bs_stack]  \n"
-        "adr    x0, 1f               \n"
-        "msr    elr_el1, x0          \n"
-        "mov    x0, #0x4             \n"  /* SPSR: EL1t (SPSel=0, SP_EL0) */
-        "msr    spsr_el1, x0         \n"
+        "msr    elr_el1, %[entry]    \n"
+        "mov    x0, %[sys_base]      \n"
+        "mov    x1, #0x4             \n"  /* EL1t, SP_EL0 */
+        "msr    spsr_el1, x1         \n"
         "eret                        \n"
-        "1:                          \n"
-        : : [bs_stack] "r" (bs_stack)
-        : "x0", "memory"
+        : : [bs_stack] "r" (bs_stack),
+            [entry] "r" (cpu_RunBootstrap), [sys_base] "r" (SysBase)
+        : "x0", "x1", "memory"
     );
-
-    /* We now start up the interrupts */
-    Permit();
-    Enable();
-
-    /* Without an idle task, stay as this core's idle loop: exiting would
-     * leave it nothing to run. Its load then reads as 0%. */
-    if (!Exec_ARMCreateIdleTask(SysBase))
-    {
-        for (;;)
-            asm volatile("wfi");
-    }
-
-    /* The bootstrap's work is done. Do NOT return: we were reached by a
-     * `br`, so x30 still holds firmware leftovers. Leave through exec's
-     * task exit code instead, as every task does; the scheduler then runs
-     * this core's idle task. */
-    ((void (*)(void))SysBase->TaskExitCode)();
+    __builtin_unreachable();
 #endif
 }
 
