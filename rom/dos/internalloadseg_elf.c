@@ -1090,6 +1090,13 @@ static int relocate
                 SIPTR temp = (SIPTR)(s + rel->addend - (IPTR)p);
                 SIPTR imm26;
 
+                /* AAELF64: a branch to an undefined weak symbol goes to the
+                 * next instruction. */
+                if (sym->shindex == SHN_UNDEF) {
+                    *p = 0xd503201fu; /* nop */
+                    break;
+                }
+
                 if (temp & 3) {
                     D(bug("[ELF Loader] CALL26/JUMP26 target misaligned\n"));
                     SetIoErr(ERROR_BAD_HUNK);
