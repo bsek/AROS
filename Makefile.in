@@ -251,11 +251,11 @@ $(INFOINFO): $(SRCDIR)/tools/ilbmtoicon/infoinfo.c
 	@$(ECHO) Building infoinfo...
 	@$(CALL) $(MAKE) $(MKARGS) $@ -C $(SRCDIR)/tools/ilbmtoicon SRCDIR=$(SRCDIR) TOP=$(TOP)
 
-$(COLLECT-AROS): $(wildcard $(SRCDIR)/tools/collect-aros/*.[hc])
+$(COLLECT-AROS): $(wildcard $(SRCDIR)/tools/collect-aros/*.[hc]) $(HOSTGENDIR)/tools/collect-aros/env.h
 	@$(ECHO) Building $(notdir $@)...
 	@$(CALL) $(MAKE) $(MKARGS) -C $(SRCDIR)/tools/collect-aros SRCDIR=$(SRCDIR) TOP=$(TOP) CAGENDIR=$(HOSTGENDIR)/tools/collect-aros
 
-$(COLLECT-AROS32): $(wildcard $(SRCDIR)/tools/collect-aros/*.[hc])
+$(COLLECT-AROS32): $(wildcard $(SRCDIR)/tools/collect-aros/*.[hc]) $(HOSTGENDIR)/tools/collect-aros32/env.h
 	@$(ECHO) Building $(notdir $@)...
 	@$(CALL) $(MAKE) $(MKARGS) -C $(SRCDIR)/tools/collect-aros SRCDIR=$(SRCDIR) TOP=$(TOP) CAGENDIR=$(HOSTGENDIR)/tools/collect-aros32 COLLECTAROSBIN=$@
 
