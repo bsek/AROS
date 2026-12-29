@@ -142,7 +142,7 @@ res_send(struct SocketBase 	*libPtr,
     int connreset = 0;
     u_short len;
     char *cp;
-    fd_set dsmask;
+    fd_set *dsmask;
     struct timeval timeout;
     struct sockaddr_storage *ns;   /* current nameserver (AF_INET or AF_INET6) */
     socklen_t hlen;                /* length of the sockaddr ns points at */
@@ -442,10 +442,19 @@ usevc:
                                 timeout.tv_sec = 1;
                             timeout.tv_usec = 0;
 wait:
-                            FD_ZERO(&dsmask);
-                            FD_SET(res_sock, &dsmask);
-                            n = __WaitSelect(res_sock + 1, &dsmask, NULL,
-                                             NULL, &timeout, NULL, libPtr);
+                            /* res_sock may be beyond FD_SETSIZE (SBTC_DTABLESIZE) */
+                            dsmask = AllocVec(howmany(res_sock + 1, NFDBITS) *
+                                              sizeof(fd_mask),
+                                              MEMF_PUBLIC | MEMF_CLEAR);
+                            if(dsmask == NULL) {
+                                writeErrnoValue(libPtr, ENOMEM);
+                                n = -1;
+                            } else {
+                                FD_SET(res_sock, dsmask);
+                                n = __WaitSelect(res_sock + 1, dsmask, NULL,
+                                                 NULL, &timeout, NULL, libPtr);
+                                FreeVec(dsmask);
+                            }
                             if(n < 0) {
 #if defined(__AROS__)
                                 D(bug("[AROSTCP](res_send.c) res_send: [__WaitSelect] Error\n"));

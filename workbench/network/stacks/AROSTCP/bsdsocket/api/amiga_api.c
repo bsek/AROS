@@ -492,7 +492,8 @@ AROS_LH1(struct Library *, Open,
 #if 0 /* initialization to zero is implicit */
     newBase->fdCallback = NULL;
 #endif
-    newBase->dTableSize = FD_SETSIZE;
+    /* not FD_SETSIZE: old programs use getdtablesize() with a 64 bit fd_set */
+    newBase->dTableSize = 64;
     if((newBase->dTable =
                 AllocMem(newBase->dTableSize * sizeof(struct socket *) +
                          ((newBase->dTableSize - 1) / NFDBITS + 1) * sizeof(fd_mask),
