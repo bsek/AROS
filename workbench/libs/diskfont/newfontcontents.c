@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 1995-2025, The AROS Development Team. All rights reserved.
+    Copyright (C) 1995-2027, The AROS Development Team. All rights reserved.
 */
 
 /****************************************************************************************/
@@ -26,6 +26,7 @@
 
 VOID  CopyContents(struct List *list, APTR mem);
 VOID  FreeBuffers(struct List *list);
+static LONG LoadFontError(CONST_STRPTR name);
 
 /****************************************************************************************/
 
@@ -67,7 +68,8 @@ struct contentsBuffer
     RESULT
 
     Pointer to a struct FontContentsHeader describing the font or NULL
-    if something went wrong.
+    if something went wrong. A font directory without fonts gives a header
+    with fch_NumEntries 0.
 
     NOTES
 
@@ -96,6 +98,8 @@ struct contentsBuffer
 
     BPTR   oldDir;
     BPTR   lock, otLock = BNULL;
+    BOOL   dirRead = FALSE;
+    LONG   error = 0;
     STRPTR suffix;
     char   name[MAXFONTNAME];
     struct List contentsList;
@@ -148,14 +152,20 @@ struct contentsBuffer
                     struct DiskFontHeader *dfh = NULL;
                     struct contentsBuffer *cNode;
                     
-                    /* Skip directories */
-                    if(fib->fib_DirEntryType >= 0)
+                    /* Skip directories, but not soft links */
+                    if((fib->fib_DirEntryType >= 0) && (fib->fib_DirEntryType != ST_SOFTLINK))
                         continue;
 
                     fontSeg = LoadSeg(fib->fib_FileName);
 
                     if(fontSeg == BNULL)
+                    {
+                        LONG loadError = LoadFontError(fib->fib_FileName);
+
+                        if(loadError)
+                            error = loadError;
                         continue;
+                    }
 
                     /* Skip NextSegment and ReturnCode */
                     dfh = ConvDiskFont(fontSeg, "test", FALSE, (struct DiskfontBase *)DiskfontBase);
@@ -240,15 +250,22 @@ struct contentsBuffer
                     DisposeConvDiskFont(dfh, DFB(DiskfontBase));
                 } /* while(there are files left in the directory) */
                 
-                if (IoErr() != ERROR_NO_MORE_ENTRIES)
+                if (IoErr() == ERROR_NO_MORE_ENTRIES)
+                        dirRead = TRUE;
+                else
+                {
+                        error = IoErr();
                         fch.fch_NumEntries = 0;
+                }
             } /* if(we could examine the font's directory) */
+            else
+                error = IoErr();
 
             FreeDosObject(DOS_FIB, fib);
         }
         UnLock(lock);
     }
-    if ((otLock != BNULL) || (fch.fch_NumEntries > 0)) {
+    if ((otLock != BNULL) || (fch.fch_NumEntries > 0) || (dirRead && !error)) {
         ret = (struct FontContentsHeader *)AllocVec(sizeof(struct FontContentsHeader) + fch.fch_NumEntries * sizeof(struct TFontContents), MEMF_PUBLIC | MEMF_CLEAR);
         if(ret != NULL)
         {
@@ -259,6 +276,8 @@ struct contentsBuffer
                          ((UBYTE *)ret + sizeof(struct FontContentsHeader)));
         }
     }
+    else if (error)
+        SetIoErr(error);    /* UnLock() has cleared it */
     FreeBuffers(&contentsList);
     CurrentDir(oldDir);
 
@@ -279,6 +298,36 @@ VOID FreeBuffers(struct List *list)
         Remove(node);
         FreeVec(node);
     }
+}
+
+/****************************************************************************************/
+
+/* Why LoadSeg() failed, or 0 if the file is not a font. LoadSeg() says "not
+   executable" also when it could not read the file or ran out of memory. */
+static LONG LoadFontError(CONST_STRPTR name)
+{
+    LONG  error = IoErr();
+    LONG  len;
+    ULONG id;
+    BPTR  file;
+
+    if (error == ERROR_OBJECT_WRONG_TYPE)
+        return 0;
+    if (error != ERROR_NOT_EXECUTABLE)
+        return error;
+
+    file = Open(name, MODE_OLDFILE);
+    if (file == BNULL)
+        return IoErr();
+
+    len = Read(file, &id, sizeof(id));
+    if (len < 0)
+        error = IoErr();
+    else if ((len != sizeof(id)) || (AROS_BE2LONG(id) != 0x3f3))    /* HUNK_HEADER */
+        error = 0;
+    Close(file);
+
+    return error;
 }
 
 /****************************************************************************************/
