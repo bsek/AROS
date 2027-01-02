@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2007-2008, The AROS Development Team. All rights reserved.
+    Copyright (C) 2007-2027, The AROS Development Team. All rights reserved.
 */
 
 #define DEBUG 1
@@ -161,7 +161,7 @@ static void uuid_get_node(uuid_node_t *node, struct uuid_base *UUIDBase)
         
         if (DOSBase)
             SetVar("uuid_state", (UBYTE*)&LIBBASE->uuid_State, sizeof(uuid_state_t),
-                              GVF_BINARY_VAR | GVF_DONT_NULL_TERM | GVF_SAVE_VAR);
+                              GVF_GLOBAL_ONLY | GVF_BINARY_VAR | GVF_DONT_NULL_TERM | GVF_SAVE_VAR);
     }
     *node = UUIDBase->uuid_State.node;
 }
