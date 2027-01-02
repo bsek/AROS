@@ -17,6 +17,17 @@ pull request which has not yet been reviewed and accepted. If a change builds on
 still under review, wait until that work has been merged before submitting the dependent change.
 If a set of changes cannot be separated, submit them as a single pull request.
 
+Do not open an issue for a problem that your own pull request, submitted at the same time or shortly
+afterwards, will fix. Describe the problem in the pull request instead. Issues are for problems
+that are not yet being fixed, or that need discussion before a fix is written.
+
+## Commit messages and attribution
+
+Do not add tags or text advertising AI agents or other tools used to prepare a change, in commit
+messages, pull request descriptions or source files. This includes `Co-authored-by:` trailers
+naming an AI agent, "Generated with ..." lines, and similar notices. The author who submits the
+change is responsible for it.
+
 ## Licensing and copyright
 
 AROS is licensed under the [AROS Public License (APL)](LICENSE). By submitting a pull request you
